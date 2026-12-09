@@ -11,3 +11,7 @@ não têm uma linha de framework e podem ser testadas sem o kernel.
 **Identidade gerada no domínio.** Os IDs são UUIDs criados pela própria
 entidade, não sequências do banco. O agregado nasce válido, sem depender de
 `flush()` para ter identidade.
+
+**Validação manual no controller.** Sem `symfony/validator`: o contrato do
+payload é pequeno e fica explícito no próprio controller (e no teste funcional),
+sem adicionar dependência nem vazar constraints para a camada de aplicação.

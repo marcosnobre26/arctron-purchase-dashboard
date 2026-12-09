@@ -9,3 +9,8 @@
 
 controllers:
     resource: routing.controllers
+
+purchase_api:
+    resource: ../src/Purchase/Infrastructure/Http/
+    type: attribute
+

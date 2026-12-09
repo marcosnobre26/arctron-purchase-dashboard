@@ -19,5 +19,9 @@ services:
     App\:
         resource: '../src/'
 
+    App\Purchase\Application\Command\RegisterPurchaseHandler:
+        tags:
+            - { name: messenger.message_handler, bus: command.bus }
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
