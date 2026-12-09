@@ -29,7 +29,37 @@ final class PurchaseRepositoryTest extends KernelTestCase
         $this->repository = new DoctrinePurchaseRepository($this->entityManager);
     }
 
-    public function testInvalidItemDoesNotLeaveOrphanPurchase(): void
+    public function testNonExistentCustomerIdLeavesNoPurchase(): void
+    {
+        $connection = $this->entityManager->getConnection();
+        $suffix = bin2hex(random_bytes(4));
+        $referenceCode = ReferenceCode::fromString('IT-CUSTOMER-'.$suffix);
+
+        $purchase = Purchase::register(
+            PurchaseId::generate(),
+            $referenceCode,
+            CustomerId::generate(),
+            new \DateTimeImmutable('2026-12-09 10:00:00'),
+            [PurchaseItem::create(ProductId::generate(), 1, Money::fromCents(1000))],
+            Money::zero(),
+        );
+
+        try {
+            $this->repository->save($purchase);
+            self::fail('Expected a foreign key violation because the customer does not exist.');
+        } catch (ForeignKeyConstraintViolationException) {
+            // Expected: the purchase INSERT broke the fk_purchases_customer constraint.
+        }
+
+        $count = (int) $connection->fetchOne(
+            'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
+            [$referenceCode->toString()],
+        );
+
+        self::assertSame(0, $count, 'A failed purchase INSERT must not leave an orphan purchase.');
+    }
+
+    public function testNonExistentProductIdLeavesNoPurchase(): void
     {
         $connection = $this->entityManager->getConnection();
         $suffix = bin2hex(random_bytes(4));
@@ -45,31 +75,22 @@ final class PurchaseRepositoryTest extends KernelTestCase
             ],
         );
 
-        $productId = ProductId::generate();
-        $connection->executeStatement(
-            'INSERT INTO products (id, name, created_at) VALUES (?, ?, now())',
-            [$productId->toString(), 'Product '.$suffix],
-        );
-
-        $referenceCode = ReferenceCode::fromString('IT-'.$suffix);
+        $referenceCode = ReferenceCode::fromString('IT-PRODUCT-'.$suffix);
 
         $purchase = Purchase::register(
             PurchaseId::generate(),
             $referenceCode,
             $customerId,
             new \DateTimeImmutable('2026-12-09 10:00:00'),
-            [
-                PurchaseItem::create($productId, 1, Money::fromCents(1000)),
-                PurchaseItem::create(ProductId::generate(), 1, Money::fromCents(500)),
-            ],
+            [PurchaseItem::create(ProductId::generate(), 1, Money::fromCents(1000))],
             Money::zero(),
         );
 
         try {
             $this->repository->save($purchase);
-            self::fail('Expected the save to fail because one item references a non-existent product.');
+            self::fail('Expected a foreign key violation because the product does not exist.');
         } catch (ForeignKeyConstraintViolationException) {
-            // Expected: the invalid item broke the foreign key constraint.
+            // Expected: the items INSERT broke the fk_purchase_items_product constraint.
         }
 
         $count = (int) $connection->fetchOne(
@@ -77,6 +98,6 @@ final class PurchaseRepositoryTest extends KernelTestCase
             [$referenceCode->toString()],
         );
 
-        self::assertSame(0, $count, 'A failed save must not leave an orphan purchase behind.');
+        self::assertSame(0, $count, 'A failed items INSERT must not leave an orphan purchase.');
     }
 }
