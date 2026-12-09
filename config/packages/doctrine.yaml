@@ -22,7 +22,7 @@ doctrine:
                 type: xml
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Purchase/Infrastructure/Persistence/Doctrine/Mapping'
-                prefix: 'App\Purchase\Domain\Entity'
+                prefix: 'App\Purchase\Domain\Model'
                 alias: Purchase
         controller_resolver:
             auto_mapping: false

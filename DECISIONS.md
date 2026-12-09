@@ -1,0 +1,13 @@
+# Decisões
+
+**Symfony 7.4 LTS.** Versão mantida com suporte estendido, compatível com PHP 8.3.
+A 7.2 está EOL com advisories abertos; a 8.x exigiria PHP 8.4.
+
+**Mapeamento Doctrine em XML, não em atributos.** Atributos `#[ORM\...]` nas
+entidades fariam o Doctrine vazar para dentro do domínio. Com o mapeamento em
+`Infrastructure/Persistence/Doctrine/Mapping`, as classes de `Domain/Model`
+não têm uma linha de framework e podem ser testadas sem o kernel.
+
+**Identidade gerada no domínio.** Os IDs são UUIDs criados pela própria
+entidade, não sequências do banco. O agregado nasce válido, sem depender de
+`flush()` para ter identidade.
