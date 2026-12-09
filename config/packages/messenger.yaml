@@ -1,0 +1,11 @@
+framework:
+    messenger:
+        # CQRS: two synchronous buses. Commands and queries are handled
+        # in-process immediately when dispatched. No async transports yet;
+        # add transports and routing here when async processing is needed.
+        default_bus: command.bus
+        buses:
+            command.bus:
+                default_middleware: true
+            query.bus:
+                default_middleware: true
