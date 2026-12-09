@@ -1,0 +1,9 @@
+.git
+.gitignore
+vendor
+var
+.phpunit.cache
+.env
+.env.local
+.env.*.local
+docker/db

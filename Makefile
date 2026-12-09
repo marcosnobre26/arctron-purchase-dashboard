@@ -1,0 +1,28 @@
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+help: ## Show available targets
+	@printf "Usage: make [target]\n\n"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+
+install: ## Build images and install PHP dependencies
+	@test -f .env || cp .env.example .env
+	docker compose build
+	docker compose run --rm --no-deps php composer install --no-interaction --prefer-dist
+
+up: ## Start the containers (detached)
+	docker compose up -d
+
+down: ## Stop and remove the containers
+	docker compose down
+
+shell: ## Open a shell inside the PHP container
+	docker compose exec php bash
+
+test: ## Run the test suite
+	docker compose exec php php bin/phpunit
+
+migrate: ## Run pending database migrations
+	docker compose exec php php bin/console doctrine:migrations:migrate --allow-no-migration --no-interaction
+
+.PHONY: help install up down shell test migrate
