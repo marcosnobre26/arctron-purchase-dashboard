@@ -127,6 +127,10 @@ final class RegisterPurchaseController
      */
     private function unprocessable(array $errors): JsonResponse
     {
-        return new JsonResponse(['errors' => $errors], Response::HTTP_UNPROCESSABLE_ENTITY);
+        return new JsonResponse([
+            'error' => 'invalid_payload',
+            'message' => 'The request payload is invalid.',
+            'details' => $errors,
+        ], Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Purchase\Integration;
 
+use App\Purchase\Domain\Exception\PurchaseReferencesUnknownEntity;
 use App\Purchase\Domain\Model\Purchase;
 use App\Purchase\Domain\Model\PurchaseItem;
 use App\Purchase\Domain\ValueObject\CustomerId;
@@ -12,7 +13,6 @@ use App\Purchase\Domain\ValueObject\ProductId;
 use App\Purchase\Domain\ValueObject\PurchaseId;
 use App\Purchase\Domain\ValueObject\ReferenceCode;
 use App\Purchase\Infrastructure\Persistence\Doctrine\DoctrinePurchaseRepository;
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -44,12 +44,15 @@ final class PurchaseRepositoryTest extends KernelTestCase
             Money::zero(),
         );
 
+        $exception = null;
+
         try {
             $this->repository->save($purchase);
-            self::fail('Expected a foreign key violation because the customer does not exist.');
-        } catch (ForeignKeyConstraintViolationException) {
-            // Expected: the purchase INSERT broke the fk_purchases_customer constraint.
+        } catch (\Throwable $thrown) {
+            $exception = $thrown;
         }
+
+        self::assertInstanceOf(PurchaseReferencesUnknownEntity::class, $exception);
 
         $count = (int) $connection->fetchOne(
             'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
@@ -86,12 +89,15 @@ final class PurchaseRepositoryTest extends KernelTestCase
             Money::zero(),
         );
 
+        $exception = null;
+
         try {
             $this->repository->save($purchase);
-            self::fail('Expected a foreign key violation because the product does not exist.');
-        } catch (ForeignKeyConstraintViolationException) {
-            // Expected: the items INSERT broke the fk_purchase_items_product constraint.
+        } catch (\Throwable $thrown) {
+            $exception = $thrown;
         }
+
+        self::assertInstanceOf(PurchaseReferencesUnknownEntity::class, $exception);
 
         $count = (int) $connection->fetchOne(
             'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',

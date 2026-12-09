@@ -15,3 +15,9 @@ entidade, não sequências do banco. O agregado nasce válido, sem depender de
 **Validação manual no controller.** Sem `symfony/validator`: o contrato do
 payload é pequeno e fica explícito no próprio controller (e no teste funcional),
 sem adicionar dependência nem vazar constraints para a camada de aplicação.
+
+**Exceção única `PurchaseReferencesUnknownEntity` para violação de FK.** O
+repositório traduz `ForeignKeyConstraintViolationException` do DBAL para uma
+exceção de domínio única (em vez de `CustomerNotFound`/`ProductNotFound`
+separadas): o DBAL não expõe de forma confiável qual constraint falhou, e o
+contrato HTTP trata os dois casos como 422 da mesma forma.

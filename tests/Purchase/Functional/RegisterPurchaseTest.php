@@ -65,7 +65,7 @@ final class RegisterPurchaseTest extends WebTestCase
         // 2. Same payload POSTed again -> 409, and still only one purchase.
         $client->jsonRequest('POST', '/purchases', $payload);
         $this->assertResponseStatusCodeSame(409);
-        $this->assertSame('{"error":"PurchaseAlreadyRegistered"}', $client->getResponse()->getContent());
+        $this->assertSame('{"error":"purchase_already_registered","message":"A purchase with this reference code is already registered."}', $client->getResponse()->getContent());
 
         $count = (int) $connection->fetchOne(
             'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
@@ -94,5 +94,35 @@ final class RegisterPurchaseTest extends WebTestCase
 
         $client->jsonRequest('POST', '/purchases', $emptyItems);
         $this->assertResponseStatusCodeSame(422);
+
+        // 5. non-existent customerId -> 422 (FK translated to a domain error), and no purchase.
+        $unknownCustomer = $payload;
+        $unknownCustomer['referenceCode'] = 'REF-FUNC-NOCUST-'.$suffix;
+        $unknownCustomer['customerId'] = CustomerId::generate()->toString();
+
+        $client->jsonRequest('POST', '/purchases', $unknownCustomer);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSame('purchase_references_unknown_entity', json_decode((string) $client->getResponse()->getContent(), true)['error']);
+
+        $count = (int) $connection->fetchOne(
+            'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
+            ['REF-FUNC-NOCUST-'.$suffix],
+        );
+        $this->assertSame(0, $count);
+
+        // 6. non-existent productId -> 422 (FK translated to a domain error), and no purchase.
+        $unknownProduct = $payload;
+        $unknownProduct['referenceCode'] = 'REF-FUNC-NOPROD-'.$suffix;
+        $unknownProduct['items'][0]['productId'] = ProductId::generate()->toString();
+
+        $client->jsonRequest('POST', '/purchases', $unknownProduct);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSame('purchase_references_unknown_entity', json_decode((string) $client->getResponse()->getContent(), true)['error']);
+
+        $count = (int) $connection->fetchOne(
+            'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
+            ['REF-FUNC-NOPROD-'.$suffix],
+        );
+        $this->assertSame(0, $count);
     }
 }
