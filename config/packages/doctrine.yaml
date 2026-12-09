@@ -8,6 +8,14 @@ doctrine:
 
         profiling_collect_backtrace: '%kernel.debug%'
         use_savepoints: true
+        types:
+            purchase_id: App\Purchase\Infrastructure\Persistence\Doctrine\Type\PurchaseIdType
+            customer_id: App\Purchase\Infrastructure\Persistence\Doctrine\Type\CustomerIdType
+            product_id: App\Purchase\Infrastructure\Persistence\Doctrine\Type\ProductIdType
+            purchase_item_id: App\Purchase\Infrastructure\Persistence\Doctrine\Type\PurchaseItemIdType
+            money: App\Purchase\Infrastructure\Persistence\Doctrine\Type\MoneyType
+            reference_code: App\Purchase\Infrastructure\Persistence\Doctrine\Type\ReferenceCodeType
+            cpf: App\Purchase\Infrastructure\Persistence\Doctrine\Type\CpfType
     orm:
         auto_generate_proxy_classes: true
         enable_lazy_ghost_objects: true

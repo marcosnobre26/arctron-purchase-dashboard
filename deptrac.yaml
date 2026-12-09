@@ -24,6 +24,30 @@ deptrac:
           value: src/Purchase/Infrastructure/.*
         - type: directory
           value: src/Shared/Infrastructure/.*
+    - name: Vendor
+      collectors:
+        - type: composer
+          composerPath: composer.json
+          composerLockPath: composer.lock
+          packages:
+            - doctrine/collections
+            - doctrine/dbal
+            - doctrine/deprecations
+            - doctrine/doctrine-bundle
+            - doctrine/doctrine-migrations-bundle
+            - doctrine/event-manager
+            - doctrine/inflector
+            - doctrine/instantiator
+            - doctrine/lexer
+            - doctrine/migrations
+            - doctrine/orm
+            - doctrine/persistence
+            - doctrine/sql-formatter
+            - psr/cache
+            - psr/clock
+            - psr/container
+            - psr/event-dispatcher
+            - psr/log
 
   ruleset:
     Domain: []
@@ -32,3 +56,5 @@ deptrac:
     Infrastructure:
       - Domain
       - Application
+      - Vendor
+

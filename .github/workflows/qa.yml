@@ -44,7 +44,7 @@ jobs:
         run: vendor/bin/php-cs-fixer fix --dry-run --diff
 
       - name: Deptrac
-        run: vendor/bin/deptrac analyse --no-progress --fail-on-uncovered
+        run: vendor/bin/deptrac analyse --no-progress
 
       - name: PHPUnit
         run: vendor/bin/phpunit

@@ -48,6 +48,11 @@ final readonly class Purchase
             throw new InvalidDiscount('Discount cannot be negative.');
         }
 
+        $items = array_map(
+            static fn (PurchaseItem $item): PurchaseItem => $item->withPurchaseId($id),
+            $items,
+        );
+
         $gross = self::calculateGross($items);
 
         if ($gross->minus($discount)->isNegative()) {

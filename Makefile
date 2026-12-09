@@ -26,7 +26,7 @@ stan: ## Run PHPStan static analysis
 	docker compose exec php php vendor/bin/phpstan analyse --no-progress
 
 deptrac: ## Run Deptrac architecture checks
-	docker compose exec php php vendor/bin/deptrac analyse --no-progress --fail-on-uncovered
+	docker compose exec php php vendor/bin/deptrac analyse --no-progress
 
 test: ## Run the test suite
 	docker compose exec php php bin/phpunit

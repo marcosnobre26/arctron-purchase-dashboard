@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping">
+
+    <entity name="App\Purchase\Domain\Model\Purchase" table="purchases">
+        <id name="id" type="purchase_id" column="id">
+            <generator strategy="NONE" />
+        </id>
+
+        <field name="referenceCode" type="reference_code" column="reference_code" length="100" />
+        <field name="customerId" type="customer_id" column="customer_id" />
+        <field name="purchasedAt" type="datetime_immutable" column="purchased_at" />
+        <field name="discount" type="money" column="discount_amount" />
+        <field name="notes" type="text" column="notes" nullable="true" />
+    </entity>
+
+</doctrine-mapping>

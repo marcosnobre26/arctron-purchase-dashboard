@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping">
+
+    <entity name="App\Purchase\Domain\Model\PurchaseItem" table="purchase_items">
+        <id name="id" type="purchase_item_id" column="id">
+            <generator strategy="NONE" />
+        </id>
+
+        <field name="purchaseId" type="purchase_id" column="purchase_id" />
+        <field name="productId" type="product_id" column="product_id" />
+        <field name="quantity" type="integer" column="quantity" />
+        <field name="unitPrice" type="money" column="unit_price" />
+    </entity>
+
+</doctrine-mapping>
