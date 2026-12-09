@@ -8,6 +8,24 @@ jobs:
     name: Quality checks
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: symfony
+          POSTGRES_USER: symfony
+          POSTGRES_PASSWORD: symfony
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U symfony"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: "postgresql://symfony:symfony@127.0.0.1:5432/symfony?serverVersion=16&charset=utf8"
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,7 +62,13 @@ jobs:
         run: vendor/bin/php-cs-fixer fix --dry-run --diff
 
       - name: Deptrac
-        run: vendor/bin/deptrac analyse --no-progress
+        run: vendor/bin/deptrac analyse --no-progress --fail-on-uncovered
+
+      - name: Create test database
+        run: php bin/console doctrine:database:create --env=test --if-not-exists
+
+      - name: Run migrations on test database
+        run: php bin/console doctrine:migrations:migrate --env=test --no-interaction
 
       - name: PHPUnit
         run: vendor/bin/phpunit

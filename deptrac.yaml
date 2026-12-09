@@ -24,7 +24,7 @@ deptrac:
           value: src/Purchase/Infrastructure/.*
         - type: directory
           value: src/Shared/Infrastructure/.*
-    - name: Vendor
+    - name: Framework
       collectors:
         - type: composer
           composerPath: composer.json
@@ -43,11 +43,75 @@ deptrac:
             - doctrine/orm
             - doctrine/persistence
             - doctrine/sql-formatter
+            - symfony/cache
+            - symfony/cache-contracts
+            - symfony/clock
+            - symfony/config
+            - symfony/console
+            - symfony/dependency-injection
+            - symfony/deprecation-contracts
+            - symfony/doctrine-bridge
+            - symfony/dotenv
+            - symfony/error-handler
+            - symfony/event-dispatcher
+            - symfony/event-dispatcher-contracts
+            - symfony/filesystem
+            - symfony/finder
+            - symfony/flex
+            - symfony/framework-bundle
+            - symfony/http-foundation
+            - symfony/http-kernel
+            - symfony/messenger
+            - symfony/options-resolver
+            - symfony/process
+            - symfony/routing
+            - symfony/runtime
+            - symfony/service-contracts
+            - symfony/stopwatch
+            - symfony/string
+            - symfony/var-dumper
+            - symfony/var-exporter
+            - symfony/yaml
+    - name: Vendor
+      collectors:
+        - type: composer
+          composerPath: composer.json
+          composerLockPath: composer.lock
+          packages:
             - psr/cache
             - psr/clock
             - psr/container
             - psr/event-dispatcher
             - psr/log
+            - symfony/cache
+            - symfony/cache-contracts
+            - symfony/clock
+            - symfony/config
+            - symfony/console
+            - symfony/dependency-injection
+            - symfony/deprecation-contracts
+            - symfony/doctrine-bridge
+            - symfony/dotenv
+            - symfony/error-handler
+            - symfony/event-dispatcher
+            - symfony/event-dispatcher-contracts
+            - symfony/filesystem
+            - symfony/finder
+            - symfony/flex
+            - symfony/framework-bundle
+            - symfony/http-foundation
+            - symfony/http-kernel
+            - symfony/messenger
+            - symfony/options-resolver
+            - symfony/process
+            - symfony/routing
+            - symfony/runtime
+            - symfony/service-contracts
+            - symfony/stopwatch
+            - symfony/string
+            - symfony/var-dumper
+            - symfony/var-exporter
+            - symfony/yaml
 
   ruleset:
     Domain: []
@@ -56,5 +120,6 @@ deptrac:
     Infrastructure:
       - Domain
       - Application
-      - Vendor
+      - Framework
+
 

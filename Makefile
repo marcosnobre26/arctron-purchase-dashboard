@@ -26,9 +26,11 @@ stan: ## Run PHPStan static analysis
 	docker compose exec php php vendor/bin/phpstan analyse --no-progress
 
 deptrac: ## Run Deptrac architecture checks
-	docker compose exec php php vendor/bin/deptrac analyse --no-progress
+	docker compose exec php php vendor/bin/deptrac analyse --no-progress --fail-on-uncovered
 
 test: ## Run the test suite
+	docker compose exec php php bin/console doctrine:database:create --env=test --if-not-exists
+	docker compose exec php php bin/console doctrine:migrations:migrate --env=test --no-interaction
 	docker compose exec php php bin/phpunit
 
 migrate: ## Run pending database migrations

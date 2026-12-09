@@ -21,6 +21,9 @@ final class DoctrinePurchaseRepository implements PurchaseRepository
 
     public function save(Purchase $purchase): void
     {
+        $connection = $this->entityManager->getConnection();
+        $connection->beginTransaction();
+
         try {
             $this->entityManager->persist($purchase);
 
@@ -29,8 +32,37 @@ final class DoctrinePurchaseRepository implements PurchaseRepository
             }
 
             $this->entityManager->flush();
+
+            $connection->executeStatement(
+                'UPDATE purchases SET gross_amount = ?, net_amount = ? WHERE id = ?',
+                [
+                    $purchase->grossAmount()->toDecimalString(),
+                    $purchase->netAmount()->toDecimalString(),
+                    $purchase->id()->toString(),
+                ],
+            );
+
+            foreach ($purchase->items() as $item) {
+                $connection->executeStatement(
+                    'UPDATE purchase_items SET line_total = ? WHERE id = ?',
+                    [
+                        $item->lineTotal()->toDecimalString(),
+                        $item->id()->toString(),
+                    ],
+                );
+            }
+
+            $connection->commit();
         } catch (UniqueConstraintViolationException $exception) {
+            $connection->rollBack();
+            $this->entityManager->clear();
+
             throw new PurchaseAlreadyRegistered(sprintf('Purchase with reference code "%s" is already registered.', $purchase->referenceCode()->toString()), previous: $exception);
+        } catch (\Throwable $exception) {
+            $connection->rollBack();
+            $this->entityManager->clear();
+
+            throw $exception;
         }
     }
 
