@@ -19,10 +19,21 @@ down: ## Stop and remove the containers
 shell: ## Open a shell inside the PHP container
 	docker compose exec php bash
 
+lint: ## Run PHP-CS-Fixer (dry-run)
+	docker compose exec php php vendor/bin/php-cs-fixer fix --dry-run --diff
+
+stan: ## Run PHPStan static analysis
+	docker compose exec php php vendor/bin/phpstan analyse --no-progress
+
+deptrac: ## Run Deptrac architecture checks
+	docker compose exec php php vendor/bin/deptrac analyse --no-progress --fail-on-uncovered
+
 test: ## Run the test suite
 	docker compose exec php php bin/phpunit
 
 migrate: ## Run pending database migrations
 	docker compose exec php php bin/console doctrine:migrations:migrate --allow-no-migration --no-interaction
 
-.PHONY: help install up down shell test migrate
+qa: lint stan deptrac test ## Run all quality checks
+
+.PHONY: help install up down shell lint stan deptrac test migrate qa
