@@ -63,6 +63,40 @@ final class PurchaseMetricsTest extends WebTestCase
         $this->assertResponseStatusCodeSame(422);
     }
 
+    public function testIncompletePeriodReturns422(): void
+    {
+        $client = static::createClient();
+
+        // "from" without "to".
+        $client->request('GET', '/purchases/metrics', ['from' => '2026-12-01']);
+        $this->assertResponseStatusCodeSame(422);
+        $payload = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('invalid_query', $payload['error']);
+        $this->assertArrayHasKey('from', $payload['details']);
+
+        // "to" without "from".
+        $client->request('GET', '/purchases/metrics', ['to' => '2026-12-31']);
+        $this->assertResponseStatusCodeSame(422);
+        $payload = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('invalid_query', $payload['error']);
+        $this->assertArrayHasKey('to', $payload['details']);
+    }
+
+    public function testInvertedPeriodReturns422(): void
+    {
+        $client = static::createClient();
+
+        $client->request('GET', '/purchases/metrics', [
+            'from' => '2026-12-31',
+            'to' => '2026-12-01',
+        ]);
+
+        $this->assertResponseStatusCodeSame(422);
+        $payload = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('invalid_query', $payload['error']);
+        $this->assertArrayHasKey('from', $payload['details']);
+    }
+
     private function seed(): void
     {
         /** @var Connection $connection */

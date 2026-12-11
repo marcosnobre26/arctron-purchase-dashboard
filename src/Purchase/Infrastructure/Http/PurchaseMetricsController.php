@@ -123,21 +123,37 @@ final class PurchaseMetricsController
         $from = null;
         $to = null;
 
-        if ($request->query->has('from')) {
+        $hasFrom = $request->query->has('from');
+        $hasTo = $request->query->has('to');
+
+        if ($hasFrom) {
             $from = $this->parseIso8601($request->query->get('from'));
 
             if (null === $from) {
                 $errors['from'] = 'Must be a valid ISO-8601 date.';
-            } elseif (!$request->query->has('to')) {
-                $errors['from'] = 'Must be provided together with "to".';
             }
         }
 
-        if ($request->query->has('to')) {
+        if ($hasTo) {
             $to = $this->parseIso8601($request->query->get('to'));
 
             if (null === $to) {
                 $errors['to'] = 'Must be a valid ISO-8601 date.';
+            }
+        }
+
+        if ($hasFrom !== $hasTo) {
+            $field = $hasFrom ? 'from' : 'to';
+            $other = $hasFrom ? 'to' : 'from';
+
+            if (!array_key_exists($field, $errors)) {
+                $errors[$field] = sprintf('Must be provided together with "%s".', $other);
+            }
+        }
+
+        if (null !== $from && null !== $to && $from > $to) {
+            if (!array_key_exists('from', $errors)) {
+                $errors['from'] = 'Must not be greater than "to".';
             }
         }
 
