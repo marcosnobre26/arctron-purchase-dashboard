@@ -99,3 +99,10 @@ campo `total` do Woo, que é líquido e inclui frete e impostos. **Frete e
 impostos ficam fora do escopo.** Sem CPF no `meta_data`, o `document` fica
 `null` (coluna anulável desde a migration dedicada) e o find-or-create resolve
 o cliente só por `email` — o fallback que ele já fazia.
+
+**CORS explícito em vez de proxy.** O dashboard roda em `http://localhost:5173`
+e chama a API em `http://localhost:8080` direto do navegador (origens
+diferentes). Em vez de configurar um proxy no Vite (que só existiria no dev e
+esconderia o problema), habilitamos CORS explícito no `nelmio/cors-bundle`,
+permitindo a origem do frontend via `CORS_ALLOW_ORIGIN`. Isso reflete o cenário
+real de produção, em que frontend e API ficam em origens separadas.

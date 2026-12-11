@@ -39,6 +39,10 @@ migrate: ## Run pending database migrations
 woo-setup: ## Provision WordPress + WooCommerce locally (idempotent)
 	@bash bin/woo_setup.sh
 
-qa: lint stan deptrac test ## Run all quality checks
+frontend-lint: ## Lint the React frontend (ESLint + TypeScript)
+	docker compose run --rm --no-deps frontend npm run lint
+	docker compose run --rm --no-deps frontend npm run build
 
-.PHONY: help install up down shell lint stan deptrac test migrate woo-setup qa
+qa: lint stan deptrac test frontend-lint ## Run all quality checks
+
+.PHONY: help install up down shell lint stan deptrac test migrate woo-setup frontend-lint qa

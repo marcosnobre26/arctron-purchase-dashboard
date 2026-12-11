@@ -71,6 +71,19 @@ services:
       - wordpress-db
     user: "33:33"
 
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    command: ["sh", "-c", "test -d node_modules || npm install; exec npm run dev -- --host"]
+    depends_on:
+      - nginx
+
 volumes:
   db_data:
   wordpress_data:
