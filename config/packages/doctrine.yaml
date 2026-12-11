@@ -16,6 +16,7 @@ doctrine:
             money: App\Purchase\Infrastructure\Persistence\Doctrine\Type\MoneyType
             reference_code: App\Purchase\Infrastructure\Persistence\Doctrine\Type\ReferenceCodeType
             cpf: App\Purchase\Infrastructure\Persistence\Doctrine\Type\CpfType
+            email: App\Purchase\Infrastructure\Persistence\Doctrine\Type\EmailType
     orm:
         auto_generate_proxy_classes: true
         enable_lazy_ghost_objects: true

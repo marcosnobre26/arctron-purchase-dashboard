@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace App\Purchase\Application\Command;
 
-/**
- * @property list<array{productId: string, quantity: int, unitPrice: string}> $items
- */
+use App\Purchase\Domain\ValueObject\Email;
+
 final readonly class RegisterPurchaseCommand
 {
     /**
-     * @param list<array{productId: string, quantity: int, unitPrice: string}> $items
+     * @param list<array{productName: string, quantity: int, unitPrice: string}> $items
      */
     public function __construct(
         public string $referenceCode,
-        public string $customerId,
         public \DateTimeImmutable $purchasedAt,
         public string $discountAmount,
         public ?string $notes,
+        public string $customerName,
+        public Email $customerEmail,
+        public string $customerDocument,
         public array $items,
     ) {
     }

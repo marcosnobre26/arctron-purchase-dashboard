@@ -16,11 +16,13 @@ entidade, não sequências do banco. O agregado nasce válido, sem depender de
 payload é pequeno e fica explícito no próprio controller (e no teste funcional),
 sem adicionar dependência nem vazar constraints para a camada de aplicação.
 
-**Exceção única `PurchaseReferencesUnknownEntity` para violação de FK.** O
-repositório traduz `ForeignKeyConstraintViolationException` do DBAL para uma
-exceção de domínio única (em vez de `CustomerNotFound`/`ProductNotFound`
-separadas): o DBAL não expõe de forma confiável qual constraint falhou, e o
-contrato HTTP trata os dois casos como 422 da mesma forma.
+**Cliente e produto resolvidos por find-or-create (não por ID).** O payload traz
+os dados do cliente e dos produtos; o handler resolve cliente por `document`
+(CPF) e, em seguida, por `email`, e produto por `name`, criando quando não
+existe. A exceção `PurchaseReferencesUnknownEntity` deixou de existir: não há
+mais referência a entidade desconhecida neste fluxo. A segurança sob
+concorrência vem da constraint `uq_products_name UNIQUE` (migration dedicada),
+nunca de `SELECT` prévio.
 
 **Mapeamento das 11 métricas em colunas (read model).** A identidade
 `produtos − descontos = compras` fecha porque cada métrica lê a coluna que lhe
@@ -44,6 +46,27 @@ métodos de um serviço de consulta, não mensagens; portanto ele não é regist
 em nenhum bus. O `query.bus` já configurado fica reservado para consultas CQRS
 baseadas em mensagens, e o requisito de não registrar no `command.bus` fica
 atendido por não haver mensagem de comando aqui.
+
+**`amount` conferido no controller, não no domínio.** `amount` é o valor bruto
+declarado pelo integrador; o controller confere contra a soma dos `line_total`
+(usando `Money`, centavos inteiros) e devolve 422 `amount_mismatch` com
+`details.declared` e `details.calculated` se divergir. É validação de entrada,
+então não vira exceção de domínio.
+
+**Ingestão idempotente: reenvio devolve 200.** O segundo envio da mesma
+`referenceCode` devolve 200 com a compra já existente (em vez de 409): um webhook
+que recebe 409 reenviaria em loop. A garantia continua na constraint
+`uq_purchases_reference_code UNIQUE` — o `INSERT` é a fonte da verdade e, só após
+a violação, a compra é relida (`findByReferenceCode`), nunca por `SELECT` prévio.
+
+**`document` tratado como string, sem validar dígitos do CPF.** O enunciado usa
+`"12345678901"` como exemplo, que não é um CPF válido pelos dígitos
+verificadores; validar estritamente rejeitaria o payload de exemplo. Mantemos o
+`document` como string (lookup exato), preservando o VO `Cpf` para uso futuro.
+
+**Teto de paginação em 100.** `GET /purchases` aceita `limit`/`offset`; o
+`limit` é limitado a 100 (padrão 20) para evitar consultas excessivamente
+grandes.
 
 **Serialização explícita das métricas (dinheiro como string decimal).** O
 `PurchaseMetricsController` monta o JSON na mão, sem serializer automático, e

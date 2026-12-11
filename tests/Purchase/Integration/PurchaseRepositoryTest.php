@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Purchase\Integration;
 
-use App\Purchase\Domain\Exception\PurchaseReferencesUnknownEntity;
+use App\Purchase\Domain\Exception\PurchaseAlreadyRegistered;
 use App\Purchase\Domain\Model\Purchase;
 use App\Purchase\Domain\Model\PurchaseItem;
 use App\Purchase\Domain\ValueObject\CustomerId;
@@ -29,81 +29,88 @@ final class PurchaseRepositoryTest extends KernelTestCase
         $this->repository = new DoctrinePurchaseRepository($this->entityManager);
     }
 
-    public function testNonExistentCustomerIdLeavesNoPurchase(): void
-    {
-        $connection = $this->entityManager->getConnection();
-        $suffix = bin2hex(random_bytes(4));
-        $referenceCode = ReferenceCode::fromString('IT-CUSTOMER-'.$suffix);
-
-        $purchase = Purchase::register(
-            PurchaseId::generate(),
-            $referenceCode,
-            CustomerId::generate(),
-            new \DateTimeImmutable('2026-12-09 10:00:00'),
-            [PurchaseItem::create(ProductId::generate(), 1, Money::fromCents(1000))],
-            Money::zero(),
-        );
-
-        $exception = null;
-
-        try {
-            $this->repository->save($purchase);
-        } catch (\Throwable $thrown) {
-            $exception = $thrown;
-        }
-
-        self::assertInstanceOf(PurchaseReferencesUnknownEntity::class, $exception);
-
-        $count = (int) $connection->fetchOne(
-            'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
-            [$referenceCode->toString()],
-        );
-
-        self::assertSame(0, $count, 'A failed purchase INSERT must not leave an orphan purchase.');
-    }
-
-    public function testNonExistentProductIdLeavesNoPurchase(): void
+    public function testSaveAndFindByReferenceCodeRoundTrip(): void
     {
         $connection = $this->entityManager->getConnection();
         $suffix = bin2hex(random_bytes(4));
 
         $customerId = CustomerId::generate();
+        $productId = ProductId::generate();
+
         $connection->executeStatement(
             'INSERT INTO customers (id, name, email, document, created_at) VALUES (?, ?, ?, ?, now())',
-            [
-                $customerId->toString(),
-                'Integration Test',
-                'it-'.$suffix.'@example.com',
-                str_pad((string) random_int(10000000000, 99999999999), 11, '0', STR_PAD_LEFT),
-            ],
+            [$customerId->toString(), 'IT '.$suffix, 'it-'.$suffix.'@example.com', str_pad((string) random_int(10000000000, 99999999999), 11, '0', STR_PAD_LEFT)],
+        );
+        $connection->executeStatement(
+            'INSERT INTO products (id, name, created_at) VALUES (?, ?, now())',
+            [$productId->toString(), 'Product IT '.$suffix],
         );
 
-        $referenceCode = ReferenceCode::fromString('IT-PRODUCT-'.$suffix);
+        $referenceCode = ReferenceCode::fromString('IT-RT-'.$suffix);
 
         $purchase = Purchase::register(
             PurchaseId::generate(),
             $referenceCode,
             $customerId,
             new \DateTimeImmutable('2026-12-09 10:00:00'),
-            [PurchaseItem::create(ProductId::generate(), 1, Money::fromCents(1000))],
+            [PurchaseItem::create($productId, 2, Money::fromCents(1000))],
+            Money::fromCents(250),
+        );
+
+        $this->repository->save($purchase);
+
+        $found = $this->repository->findByReferenceCode($referenceCode);
+
+        self::assertNotNull($found);
+        self::assertSame($referenceCode->toString(), $found->referenceCode()->toString());
+        self::assertSame('17.50', $found->netAmount()->toDecimalString());
+    }
+
+    public function testDuplicateReferenceCodeThrowsPurchaseAlreadyRegistered(): void
+    {
+        $connection = $this->entityManager->getConnection();
+        $suffix = bin2hex(random_bytes(4));
+
+        $customerId = CustomerId::generate();
+        $productId = ProductId::generate();
+
+        $connection->executeStatement(
+            'INSERT INTO customers (id, name, email, document, created_at) VALUES (?, ?, ?, ?, now())',
+            [$customerId->toString(), 'Dup '.$suffix, 'dup-'.$suffix.'@example.com', str_pad((string) random_int(10000000000, 99999999999), 11, '0', STR_PAD_LEFT)],
+        );
+        $connection->executeStatement(
+            'INSERT INTO products (id, name, created_at) VALUES (?, ?, now())',
+            [$productId->toString(), 'Product Dup '.$suffix],
+        );
+
+        $referenceCode = ReferenceCode::fromString('IT-DUP-'.$suffix);
+
+        $this->repository->save(Purchase::register(
+            PurchaseId::generate(),
+            $referenceCode,
+            $customerId,
+            new \DateTimeImmutable('2026-12-09 10:00:00'),
+            [PurchaseItem::create($productId, 1, Money::fromCents(1000))],
+            Money::zero(),
+        ));
+
+        $duplicate = Purchase::register(
+            PurchaseId::generate(),
+            $referenceCode,
+            $customerId,
+            new \DateTimeImmutable('2026-12-09 11:00:00'),
+            [PurchaseItem::create($productId, 1, Money::fromCents(1000))],
             Money::zero(),
         );
 
         $exception = null;
 
         try {
-            $this->repository->save($purchase);
+            $this->repository->save($duplicate);
         } catch (\Throwable $thrown) {
             $exception = $thrown;
         }
 
-        self::assertInstanceOf(PurchaseReferencesUnknownEntity::class, $exception);
-
-        $count = (int) $connection->fetchOne(
-            'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
-            [$referenceCode->toString()],
-        );
-
-        self::assertSame(0, $count, 'A failed items INSERT must not leave an orphan purchase.');
+        self::assertInstanceOf(PurchaseAlreadyRegistered::class, $exception);
     }
 }

@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace App\Purchase\Infrastructure\Http;
 
 use App\Purchase\Application\Command\RegisterPurchaseCommand;
+use App\Purchase\Application\Command\RegisterPurchaseResult;
+use App\Purchase\Domain\Model\Purchase;
+use App\Purchase\Domain\ValueObject\Email;
+use App\Purchase\Domain\ValueObject\Money;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/purchases', name: 'register_purchase', methods: ['POST'])]
 final class RegisterPurchaseController
 {
-    private const UUID_V4_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
     private const DECIMAL_PATTERN = '/^\d+(\.\d{1,2})?$/';
+    private const EMAIL_PATTERN = '/^[^\s@]+@[^\s@]+\.[^\s@]+$/';
 
     public function __construct(
         private readonly MessageBusInterface $commandBus,
@@ -38,27 +43,73 @@ final class RegisterPurchaseController
 
         /** @var array{
          *     referenceCode: string,
-         *     customerId: string,
          *     purchasedAt: string,
+         *     amount: string,
          *     discountAmount: string,
          *     notes?: string|null,
-         *     items: list<array{productId: string, quantity: int, unitPrice: string}>
+         *     customer: array{name: string, email: string, document: string},
+         *     items: list<array{productName: string, quantity: int, unitPrice: string}>
          * } $payload
          */
+        $declared = Money::fromDecimalString($payload['amount']);
+        $calculated = Money::zero();
+
+        foreach ($payload['items'] as $item) {
+            $calculated = $calculated->plus(
+                Money::fromDecimalString($item['unitPrice'])->multipliedBy($item['quantity']),
+            );
+        }
+
+        if (!$declared->equals($calculated)) {
+            return new JsonResponse([
+                'error' => 'amount_mismatch',
+                'message' => 'The declared amount does not match the sum of the item line totals.',
+                'details' => [
+                    'declared' => $declared->toDecimalString(),
+                    'calculated' => $calculated->toDecimalString(),
+                ],
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         $command = new RegisterPurchaseCommand(
             referenceCode: $payload['referenceCode'],
-            customerId: $payload['customerId'],
             purchasedAt: new \DateTimeImmutable($payload['purchasedAt']),
             discountAmount: $payload['discountAmount'],
             notes: $payload['notes'] ?? null,
+            customerName: $payload['customer']['name'],
+            customerEmail: Email::fromString($payload['customer']['email']),
+            customerDocument: $payload['customer']['document'],
             items: $payload['items'],
         );
 
-        $this->commandBus->dispatch($command);
+        $result = $this->commandBus->dispatch($command)->last(HandledStamp::class)?->getResult();
 
-        return new JsonResponse(null, Response::HTTP_CREATED, [
-            'Location' => '/purchases/'.rawurlencode($payload['referenceCode']),
-        ]);
+        if (!$result instanceof RegisterPurchaseResult) {
+            throw new \LogicException('Expected a RegisterPurchaseResult from the command bus.');
+        }
+
+        $status = $result->created ? Response::HTTP_CREATED : Response::HTTP_OK;
+
+        return new JsonResponse(
+            $this->serializePurchase($result->purchase),
+            $status,
+            $result->created ? ['Location' => '/purchases/'.rawurlencode($result->purchase->referenceCode()->toString())] : [],
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializePurchase(Purchase $purchase): array
+    {
+        return [
+            'referenceCode' => $purchase->referenceCode()->toString(),
+            'purchasedAt' => $purchase->purchasedAt()->format(\DateTimeInterface::ATOM),
+            'grossAmount' => $purchase->grossAmount()->toDecimalString(),
+            'discountAmount' => $purchase->discount()->toDecimalString(),
+            'netAmount' => $purchase->netAmount()->toDecimalString(),
+            'notes' => $purchase->notes(),
+        ];
     }
 
     /**
@@ -74,8 +125,24 @@ final class RegisterPurchaseController
             $errors['referenceCode'] = 'Must be a non-empty string (max 100 chars) with no surrounding whitespace.';
         }
 
-        if (!isset($payload['customerId']) || !is_string($payload['customerId']) || 1 !== preg_match(self::UUID_V4_PATTERN, $payload['customerId'])) {
-            $errors['customerId'] = 'Must be a valid UUID v4.';
+        if (!isset($payload['amount']) || !is_string($payload['amount']) || 1 !== preg_match(self::DECIMAL_PATTERN, $payload['amount'])) {
+            $errors['amount'] = 'Must be a non-negative decimal with up to 2 decimal places.';
+        }
+
+        if (!isset($payload['customer']) || !is_array($payload['customer'])) {
+            $errors['customer'] = 'Must be an object.';
+        } else {
+            if (!isset($payload['customer']['name']) || !is_string($payload['customer']['name']) || '' === trim($payload['customer']['name'])) {
+                $errors['customer.name'] = 'Must be a non-empty string.';
+            }
+
+            if (!isset($payload['customer']['email']) || !is_string($payload['customer']['email']) || 1 !== preg_match(self::EMAIL_PATTERN, $payload['customer']['email'])) {
+                $errors['customer.email'] = 'Must be a valid email.';
+            }
+
+            if (!isset($payload['customer']['document']) || !is_string($payload['customer']['document']) || '' === trim($payload['customer']['document']) || strlen($payload['customer']['document']) > 14) {
+                $errors['customer.document'] = 'Must be a non-empty string (max 14 chars).';
+            }
         }
 
         if (!isset($payload['purchasedAt']) || !is_string($payload['purchasedAt'])) {
@@ -105,8 +172,8 @@ final class RegisterPurchaseController
                     continue;
                 }
 
-                if (!isset($item['productId']) || !is_string($item['productId']) || 1 !== preg_match(self::UUID_V4_PATTERN, $item['productId'])) {
-                    $errors["items[$index].productId"] = 'Must be a valid UUID v4.';
+                if (!isset($item['productName']) || !is_string($item['productName']) || '' === trim($item['productName'])) {
+                    $errors["items[$index].productName"] = 'Must be a non-empty string.';
                 }
 
                 if (!isset($item['quantity']) || !is_int($item['quantity']) || $item['quantity'] <= 0) {

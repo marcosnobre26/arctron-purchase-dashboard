@@ -4,125 +4,174 @@ declare(strict_types=1);
 
 namespace App\Tests\Purchase\Functional;
 
-use App\Purchase\Domain\ValueObject\CustomerId;
-use App\Purchase\Domain\ValueObject\ProductId;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class RegisterPurchaseTest extends WebTestCase
 {
-    public function testRegisterPurchaseIsIdempotentAndValidatesPayload(): void
+    public function testRegisterPurchaseCreatesCustomerAndProducts(): void
     {
         $client = static::createClient();
-        $container = static::getContainer();
-
-        /** @var Connection $connection */
-        $connection = $container->get('doctrine.orm.entity_manager')->getConnection();
-
-        $customerId = CustomerId::generate()->toString();
-        $productId = ProductId::generate()->toString();
+        $connection = $this->connection();
         $suffix = bin2hex(random_bytes(4));
-
-        $connection->executeStatement(
-            'INSERT INTO customers (id, name, email, document, created_at) VALUES (?, ?, ?, ?, now())',
-            [
-                $customerId,
-                'Functional Test',
-                'func-'.$suffix.'@example.com',
-                str_pad((string) random_int(10000000000, 99999999999), 11, '0', STR_PAD_LEFT),
-            ],
-        );
-
-        $connection->executeStatement(
-            'INSERT INTO products (id, name, created_at) VALUES (?, ?, now())',
-            [$productId, 'Product '.$suffix],
-        );
-
-        $referenceCode = 'REF-FUNC-'.$suffix;
+        $email = 'new-'.$suffix.'@example.com';
 
         $payload = [
-            'referenceCode' => $referenceCode,
-            'customerId' => $customerId,
+            'referenceCode' => 'REF-NEW-'.$suffix,
             'purchasedAt' => '2026-12-09T10:00:00+00:00',
+            'amount' => '25.00',
             'discountAmount' => '2.50',
             'notes' => 'functional test',
+            'customer' => ['name' => 'New Customer', 'email' => $email, 'document' => $this->document()],
             'items' => [
-                ['productId' => $productId, 'quantity' => 2, 'unitPrice' => '10.00'],
-                ['productId' => $productId, 'quantity' => 1, 'unitPrice' => '5.00'],
+                ['productName' => 'Product A '.$suffix, 'quantity' => 2, 'unitPrice' => '10.00'],
+                ['productName' => 'Product B '.$suffix, 'quantity' => 1, 'unitPrice' => '5.00'],
             ],
         ];
 
-        // 1. Valid POST -> 201, and the purchase is persisted with the correct net_amount.
         $client->jsonRequest('POST', '/purchases', $payload);
         $this->assertResponseStatusCodeSame(201);
 
-        $netAmount = $connection->fetchOne(
-            'SELECT net_amount FROM purchases WHERE reference_code = ?',
-            [$referenceCode],
-        );
-        $this->assertSame('22.50', $netAmount);
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('REF-NEW-'.$suffix, $body['referenceCode']);
+        $this->assertSame('25.00', $body['grossAmount']);
+        $this->assertSame('2.50', $body['discountAmount']);
+        $this->assertSame('22.50', $body['netAmount']);
 
-        // 2. Same payload POSTed again -> 409, and still only one purchase.
+        $this->assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM customers WHERE email = ?', [$email]));
+        $this->assertSame(2, (int) $connection->fetchOne(
+            'SELECT COUNT(*) FROM products WHERE name IN (?, ?)',
+            ['Product A '.$suffix, 'Product B '.$suffix],
+        ));
+    }
+
+    public function testExistingCustomerAndProductAreReused(): void
+    {
+        $client = static::createClient();
+        $connection = $this->connection();
+        $suffix = bin2hex(random_bytes(4));
+        $email = 'reuse-'.$suffix.'@example.com';
+        $document = $this->document();
+
+        $base = [
+            'purchasedAt' => '2026-12-09T10:00:00+00:00',
+            'amount' => '20.00',
+            'discountAmount' => '0.00',
+            'items' => [['productName' => 'Product R '.$suffix, 'quantity' => 2, 'unitPrice' => '10.00']],
+        ];
+
+        $first = $base + [
+            'referenceCode' => 'REF-REUSE-1-'.$suffix,
+            'customer' => ['name' => 'Original Name', 'email' => $email, 'document' => $document],
+        ];
+        $client->jsonRequest('POST', '/purchases', $first);
+        $this->assertResponseStatusCodeSame(201);
+
+        $second = $base + [
+            'referenceCode' => 'REF-REUSE-2-'.$suffix,
+            'customer' => ['name' => 'Updated Name', 'email' => $email, 'document' => $document],
+        ];
+        $client->jsonRequest('POST', '/purchases', $second);
+        $this->assertResponseStatusCodeSame(201);
+
+        $this->assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM customers WHERE email = ?', [$email]));
+        $this->assertSame('Updated Name', $connection->fetchOne('SELECT name FROM customers WHERE email = ?', [$email]));
+        $this->assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM products WHERE name = ?', ['Product R '.$suffix]));
+    }
+
+    public function testResendSameReferenceReturns200AndKeepsOnePurchase(): void
+    {
+        $client = static::createClient();
+        $connection = $this->connection();
+        $suffix = bin2hex(random_bytes(4));
+
+        $payload = [
+            'referenceCode' => 'REF-IDEM-'.$suffix,
+            'purchasedAt' => '2026-12-09T10:00:00+00:00',
+            'amount' => '20.00',
+            'discountAmount' => '0.00',
+            'customer' => ['name' => 'Idem', 'email' => 'idem-'.$suffix.'@example.com', 'document' => $this->document()],
+            'items' => [['productName' => 'Product I '.$suffix, 'quantity' => 2, 'unitPrice' => '10.00']],
+        ];
+
         $client->jsonRequest('POST', '/purchases', $payload);
-        $this->assertResponseStatusCodeSame(409);
-        $this->assertSame('{"error":"purchase_already_registered","message":"A purchase with this reference code is already registered."}', $client->getResponse()->getContent());
+        $this->assertResponseStatusCodeSame(201);
 
-        $count = (int) $connection->fetchOne(
+        $client->jsonRequest('POST', '/purchases', $payload);
+        $this->assertResponseStatusCodeSame(200);
+
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('REF-IDEM-'.$suffix, $body['referenceCode']);
+
+        $this->assertSame(1, (int) $connection->fetchOne(
             'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
-            [$referenceCode],
-        );
-        $this->assertSame(1, $count);
+            ['REF-IDEM-'.$suffix],
+        ));
+    }
 
-        // 3. quantity = 0 -> 422, and no purchase is created.
-        $invalidQuantity = $payload;
-        $invalidQuantity['referenceCode'] = 'REF-FUNC-Q0-'.$suffix;
-        $invalidQuantity['items'][0]['quantity'] = 0;
+    public function testAmountMismatchReturns422(): void
+    {
+        $client = static::createClient();
+        $suffix = bin2hex(random_bytes(4));
 
-        $client->jsonRequest('POST', '/purchases', $invalidQuantity);
+        $payload = [
+            'referenceCode' => 'REF-AMOUNT-'.$suffix,
+            'purchasedAt' => '2026-12-09T10:00:00+00:00',
+            'amount' => '999.99',
+            'discountAmount' => '0.00',
+            'customer' => ['name' => 'Amount', 'email' => 'amount-'.$suffix.'@example.com', 'document' => $this->document()],
+            'items' => [['productName' => 'Product M '.$suffix, 'quantity' => 2, 'unitPrice' => '10.00']],
+        ];
+
+        $client->jsonRequest('POST', '/purchases', $payload);
         $this->assertResponseStatusCodeSame(422);
 
-        $count = (int) $connection->fetchOne(
-            'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
-            [$invalidQuantity['referenceCode']],
-        );
-        $this->assertSame(0, $count);
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('amount_mismatch', $body['error']);
+        $this->assertSame('999.99', $body['details']['declared']);
+        $this->assertSame('20.00', $body['details']['calculated']);
+    }
 
-        // 4. empty items -> 422.
-        $emptyItems = $payload;
-        $emptyItems['referenceCode'] = 'REF-FUNC-EMPTY-'.$suffix;
+    public function testInvalidPayloadReturns422(): void
+    {
+        $client = static::createClient();
+        $suffix = bin2hex(random_bytes(4));
+
+        $base = [
+            'referenceCode' => 'REF-INVALID-'.$suffix,
+            'purchasedAt' => '2026-12-09T10:00:00+00:00',
+            'amount' => '20.00',
+            'discountAmount' => '0.00',
+            'customer' => ['name' => 'Invalid', 'email' => 'invalid-'.$suffix.'@example.com', 'document' => $this->document()],
+            'items' => [['productName' => 'Product '.$suffix, 'quantity' => 2, 'unitPrice' => '10.00']],
+        ];
+
+        $zeroQuantity = $base;
+        $zeroQuantity['items'][0]['quantity'] = 0;
+        $client->jsonRequest('POST', '/purchases', $zeroQuantity);
+        $this->assertResponseStatusCodeSame(422);
+
+        $emptyItems = $base;
         $emptyItems['items'] = [];
-
         $client->jsonRequest('POST', '/purchases', $emptyItems);
         $this->assertResponseStatusCodeSame(422);
 
-        // 5. non-existent customerId -> 422 (FK translated to a domain error), and no purchase.
-        $unknownCustomer = $payload;
-        $unknownCustomer['referenceCode'] = 'REF-FUNC-NOCUST-'.$suffix;
-        $unknownCustomer['customerId'] = CustomerId::generate()->toString();
-
-        $client->jsonRequest('POST', '/purchases', $unknownCustomer);
+        $badEmail = $base;
+        $badEmail['customer']['email'] = 'not-an-email';
+        $client->jsonRequest('POST', '/purchases', $badEmail);
         $this->assertResponseStatusCodeSame(422);
-        $this->assertSame('purchase_references_unknown_entity', json_decode((string) $client->getResponse()->getContent(), true)['error']);
+    }
 
-        $count = (int) $connection->fetchOne(
-            'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
-            ['REF-FUNC-NOCUST-'.$suffix],
-        );
-        $this->assertSame(0, $count);
+    private function connection(): Connection
+    {
+        /** @var Connection $connection */
+        $connection = static::getContainer()->get('doctrine.orm.entity_manager')->getConnection();
 
-        // 6. non-existent productId -> 422 (FK translated to a domain error), and no purchase.
-        $unknownProduct = $payload;
-        $unknownProduct['referenceCode'] = 'REF-FUNC-NOPROD-'.$suffix;
-        $unknownProduct['items'][0]['productId'] = ProductId::generate()->toString();
+        return $connection;
+    }
 
-        $client->jsonRequest('POST', '/purchases', $unknownProduct);
-        $this->assertResponseStatusCodeSame(422);
-        $this->assertSame('purchase_references_unknown_entity', json_decode((string) $client->getResponse()->getContent(), true)['error']);
-
-        $count = (int) $connection->fetchOne(
-            'SELECT COUNT(*) FROM purchases WHERE reference_code = ?',
-            ['REF-FUNC-NOPROD-'.$suffix],
-        );
-        $this->assertSame(0, $count);
+    private function document(): string
+    {
+        return str_pad((string) random_int(1, 99999999999), 11, '0', STR_PAD_LEFT);
     }
 }
