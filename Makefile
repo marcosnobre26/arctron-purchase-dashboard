@@ -36,6 +36,9 @@ test: ## Run the test suite
 migrate: ## Run pending database migrations
 	docker compose exec php php bin/console doctrine:migrations:migrate --allow-no-migration --no-interaction
 
+woo-setup: ## Provision WordPress + WooCommerce locally (idempotent)
+	@bash bin/woo_setup.sh
+
 qa: lint stan deptrac test ## Run all quality checks
 
-.PHONY: help install up down shell lint stan deptrac test migrate qa
+.PHONY: help install up down shell lint stan deptrac test migrate woo-setup qa

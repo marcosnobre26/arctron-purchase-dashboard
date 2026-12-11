@@ -1,0 +1,43 @@
+{
+  "id": 123,
+  "status": "processing",
+  "currency": "BRL",
+  "date_created": "2026-12-10T14:00:00",
+  "date_created_gmt": "2026-12-10T14:00:00",
+  "customer_note": "Produto enviado por SEDEX",
+  "discount_total": "10.00",
+  "shipping_total": "10.00",
+  "cart_tax": "5.00",
+  "total": "95.00",
+  "billing": {
+    "first_name": "Fulano",
+    "last_name": "de Tal",
+    "email": "fulano@example.com",
+    "country": "BR"
+  },
+  "meta_data": [
+    {
+      "id": 101,
+      "key": "_billing_cpf",
+      "value": "12345678901"
+    }
+  ],
+  "line_items": [
+    {
+      "id": 11,
+      "name": "Caneta",
+      "quantity": 2,
+      "price": "25.00",
+      "subtotal": "50.00",
+      "total": "50.00"
+    },
+    {
+      "id": 12,
+      "name": "Caderno",
+      "quantity": 1,
+      "price": "40.00",
+      "subtotal": "40.00",
+      "total": "40.00"
+    }
+  ]
+}

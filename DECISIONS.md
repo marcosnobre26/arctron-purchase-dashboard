@@ -86,3 +86,16 @@ e `offset` opcionais, ligados como parâmetros no SQL.
 `Index Scan` por `Index Only Scan` (0 heap fetches; 10–58 páginas vs 186–346),
 mas a 50k linhas as consultas já ficam em sub-milissegundo e o índice custa ~5%
 de overhead em escrita + ~2,5 MB. Mantemos o `idx_purchases_purchased_at`.
+
+**Integração WooCommerce (webhook `order.created`).** O endpoint
+`POST /integrations/woocommerce/orders` valida a assinatura HMAC-SHA256
+(`X-WC-Webhook-Signature`: base64 do HMAC do corpo BRUTO com o secret
+compartilhado, comparada com `hash_equals` — assinatura ausente/inválida → 401
+sem processar). O `WooCommerceOrderTranslator` traduz o pedido para
+`RegisterPurchaseCommand` e despacha no `command.bus`, o mesmo da API própria;
+a idempotência existente cobre o reenvio de webhook (mesmo `referenceCode` →
+200). `amount` (bruto) é a soma dos `line_items` (preço × quantidade), nunca o
+campo `total` do Woo, que é líquido e inclui frete e impostos. **Frete e
+impostos ficam fora do escopo.** Sem CPF no `meta_data`, o `document` fica
+`null` (coluna anulável desde a migration dedicada) e o find-or-create resolve
+o cliente só por `email` — o fallback que ele já fazia.

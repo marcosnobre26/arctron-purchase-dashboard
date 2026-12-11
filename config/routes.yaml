@@ -14,3 +14,7 @@ purchase_api:
     resource: ../src/Purchase/Infrastructure/Http/
     type: attribute
 
+woocommerce_webhooks:
+    resource: ../src/Purchase/Infrastructure/Ecommerce/
+    type: attribute
+

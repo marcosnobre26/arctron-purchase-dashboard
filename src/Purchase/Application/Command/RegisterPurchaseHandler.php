@@ -59,8 +59,13 @@ final class RegisterPurchaseHandler
 
     private function resolveCustomer(RegisterPurchaseCommand $command): Customer
     {
-        $customer = $this->customerRepository->findByDocument($command->customerDocument)
-            ?? $this->customerRepository->findByEmail($command->customerEmail);
+        $customer = null;
+
+        if (null !== $command->customerDocument && '' !== $command->customerDocument) {
+            $customer = $this->customerRepository->findByDocument($command->customerDocument);
+        }
+
+        $customer ??= $this->customerRepository->findByEmail($command->customerEmail);
 
         if (null === $customer) {
             $customer = Customer::create($command->customerName, $command->customerEmail, $command->customerDocument);

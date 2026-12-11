@@ -18,7 +18,7 @@ final readonly class RegisterPurchaseCommand
         public ?string $notes,
         public string $customerName,
         public Email $customerEmail,
-        public string $customerDocument,
+        public ?string $customerDocument,
         public array $items,
     ) {
     }

@@ -15,13 +15,13 @@ final class Customer
         private readonly CustomerId $id,
         string $name,
         private readonly Email $email,
-        private readonly string $document,
+        private readonly ?string $document,
         private readonly \DateTimeImmutable $createdAt,
     ) {
         $this->name = $name;
     }
 
-    public static function create(string $name, Email $email, string $document): self
+    public static function create(string $name, Email $email, ?string $document): self
     {
         return new self(CustomerId::generate(), $name, $email, $document, new \DateTimeImmutable());
     }
@@ -41,7 +41,7 @@ final class Customer
         return $this->email;
     }
 
-    public function document(): string
+    public function document(): ?string
     {
         return $this->document;
     }

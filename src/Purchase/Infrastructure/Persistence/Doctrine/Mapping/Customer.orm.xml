@@ -8,7 +8,7 @@
 
         <field name="name" type="string" column="name" length="255" />
         <field name="email" type="email" column="email" length="255" />
-        <field name="document" type="string" column="document" length="14" />
+        <field name="document" type="string" column="document" length="14" nullable="true" />
         <field name="createdAt" type="datetime_immutable" column="created_at" />
     </entity>
 

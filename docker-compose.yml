@@ -35,5 +35,43 @@ services:
       timeout: 5s
       retries: 5
 
+  wordpress:
+    image: wordpress:php8.3-apache
+    ports:
+      - "${WP_PORT:-8081}:80"
+    volumes:
+      - wordpress_data:/var/www/html
+      - ./docker/wordpress/memory.ini:/usr/local/etc/php/conf.d/memory.ini:ro
+      - ./docker/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+    depends_on:
+      - wordpress-db
+
+  wordpress-db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: ${WP_DB_NAME:-wordpress}
+      MARIADB_USER: ${WP_DB_USER:-wordpress}
+      MARIADB_PASSWORD: ${WP_DB_PASSWORD:-wordpress}
+      MARIADB_ROOT_PASSWORD: ${WP_DB_ROOT_PASSWORD:-wordpress}
+    volumes:
+      - wordpress_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  wp-cli:
+    image: wordpress:cli-php8.3
+    volumes:
+      - wordpress_data:/var/www/html
+      - ./docker/wordpress/memory.ini:/usr/local/etc/php/conf.d/memory.ini:ro
+      - ./docker/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+    depends_on:
+      - wordpress-db
+    user: "33:33"
+
 volumes:
   db_data:
+  wordpress_data:
+  wordpress_db_data:
