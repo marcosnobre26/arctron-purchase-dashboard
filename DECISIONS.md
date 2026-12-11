@@ -44,3 +44,22 @@ métodos de um serviço de consulta, não mensagens; portanto ele não é regist
 em nenhum bus. O `query.bus` já configurado fica reservado para consultas CQRS
 baseadas em mensagens, e o requisito de não registrar no `command.bus` fica
 atendido por não haver mensagem de comando aqui.
+
+**Serialização explícita das métricas (dinheiro como string decimal).** O
+`PurchaseMetricsController` monta o JSON na mão, sem serializer automático, e
+emite valores monetários como **string decimal** — nunca float — porque o
+`NUMERIC` do PostgreSQL chega ao DBAL como string e um float perderia precisão.
+O único campo numérico inteiro é `purchasesCount`. As datas vêm da query string
+em ISO-8601; datas inválidas (ou `from` sem `to`) devolvem 422 no mesmo envelope
+`{"error","message","details"}`.
+
+**`limit`/`offset` apenas nas métricas agrupadas.** As agregações escalares
+retornam uma linha; as agrupadas (por cliente/produto) crescem com o número de
+entidades, então `/metrics/by-customer` e `/metrics/by-product` aceitam `limit`
+e `offset` opcionais, ligados como parâmetros no SQL.
+
+**Índice de cobertura não adotado.** A medição (docs/PERFORMANCE.md) mostrou que
+`(purchased_at) INCLUDE (gross_amount, net_amount, discount_amount)` troca o
+`Index Scan` por `Index Only Scan` (0 heap fetches; 10–58 páginas vs 186–346),
+mas a 50k linhas as consultas já ficam em sub-milissegundo e o índice custa ~5%
+de overhead em escrita + ~2,5 MB. Mantemos o `idx_purchases_purchased_at`.

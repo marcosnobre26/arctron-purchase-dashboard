@@ -145,11 +145,12 @@ final class PurchaseMetricsQuery
      *
      * @return list<CustomerPurchaseMetric>
      */
-    public function totalNetAmountByCustomer(?\DateTimeImmutable $from = null, ?\DateTimeImmutable $to = null): array
+    public function totalNetAmountByCustomer(?\DateTimeImmutable $from = null, ?\DateTimeImmutable $to = null, ?int $limit = null, int $offset = 0): array
     {
         $conditions = [];
         $params = [];
         $this->addDateConditions($conditions, $params, 'p.purchased_at', $from, $to);
+        $limitClause = $this->applyLimitOffset($params, $limit, $offset);
 
         $sql = sprintf(
             'SELECT p.customer_id, c.name, SUM(p.net_amount) AS amount
@@ -157,8 +158,9 @@ final class PurchaseMetricsQuery
              INNER JOIN customers c ON c.id = p.customer_id
              %s
              GROUP BY p.customer_id, c.name
-             ORDER BY c.name ASC, p.customer_id ASC',
+             ORDER BY c.name ASC, p.customer_id ASC%s',
             $this->where($conditions),
+            $limitClause,
         );
 
         $rows = $this->connection->executeQuery($sql, $params)->fetchAllAssociative();
@@ -178,11 +180,12 @@ final class PurchaseMetricsQuery
      *
      * @return list<CustomerPurchaseMetric>
      */
-    public function averageNetAmountByCustomer(?\DateTimeImmutable $from = null, ?\DateTimeImmutable $to = null): array
+    public function averageNetAmountByCustomer(?\DateTimeImmutable $from = null, ?\DateTimeImmutable $to = null, ?int $limit = null, int $offset = 0): array
     {
         $conditions = [];
         $params = [];
         $this->addDateConditions($conditions, $params, 'p.purchased_at', $from, $to);
+        $limitClause = $this->applyLimitOffset($params, $limit, $offset);
 
         $sql = sprintf(
             'SELECT p.customer_id, c.name, ROUND(AVG(p.net_amount), 2) AS amount
@@ -190,8 +193,9 @@ final class PurchaseMetricsQuery
              INNER JOIN customers c ON c.id = p.customer_id
              %s
              GROUP BY p.customer_id, c.name
-             ORDER BY c.name ASC, p.customer_id ASC',
+             ORDER BY c.name ASC, p.customer_id ASC%s',
             $this->where($conditions),
+            $limitClause,
         );
 
         $rows = $this->connection->executeQuery($sql, $params)->fetchAllAssociative();
@@ -211,11 +215,12 @@ final class PurchaseMetricsQuery
      *
      * @return list<ProductPurchaseMetric>
      */
-    public function totalProductsAmountByProduct(?\DateTimeImmutable $from = null, ?\DateTimeImmutable $to = null): array
+    public function totalProductsAmountByProduct(?\DateTimeImmutable $from = null, ?\DateTimeImmutable $to = null, ?int $limit = null, int $offset = 0): array
     {
         $conditions = [];
         $params = [];
         $this->addDateConditions($conditions, $params, 'p.purchased_at', $from, $to);
+        $limitClause = $this->applyLimitOffset($params, $limit, $offset);
 
         $sql = sprintf(
             'SELECT pi.product_id, pr.name, SUM(pi.line_total) AS amount
@@ -224,8 +229,9 @@ final class PurchaseMetricsQuery
              INNER JOIN purchases p ON p.id = pi.purchase_id
              %s
              GROUP BY pi.product_id, pr.name
-             ORDER BY pr.name ASC, pi.product_id ASC',
+             ORDER BY pr.name ASC, pi.product_id ASC%s',
             $this->where($conditions),
+            $limitClause,
         );
 
         $rows = $this->connection->executeQuery($sql, $params)->fetchAllAssociative();
@@ -245,11 +251,12 @@ final class PurchaseMetricsQuery
      *
      * @return list<ProductPurchaseMetric>
      */
-    public function averageProductsAmountByProduct(?\DateTimeImmutable $from = null, ?\DateTimeImmutable $to = null): array
+    public function averageProductsAmountByProduct(?\DateTimeImmutable $from = null, ?\DateTimeImmutable $to = null, ?int $limit = null, int $offset = 0): array
     {
         $conditions = [];
         $params = [];
         $this->addDateConditions($conditions, $params, 'p.purchased_at', $from, $to);
+        $limitClause = $this->applyLimitOffset($params, $limit, $offset);
 
         $sql = sprintf(
             'SELECT pi.product_id, pr.name, ROUND(AVG(pi.line_total), 2) AS amount
@@ -258,8 +265,9 @@ final class PurchaseMetricsQuery
              INNER JOIN purchases p ON p.id = pi.purchase_id
              %s
              GROUP BY pi.product_id, pr.name
-             ORDER BY pr.name ASC, pi.product_id ASC',
+             ORDER BY pr.name ASC, pi.product_id ASC%s',
             $this->where($conditions),
+            $limitClause,
         );
 
         $rows = $this->connection->executeQuery($sql, $params)->fetchAllAssociative();
@@ -305,6 +313,21 @@ final class PurchaseMetricsQuery
     private function where(array $conditions): string
     {
         return [] === $conditions ? '' : ' WHERE '.implode(' AND ', $conditions);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function applyLimitOffset(array &$params, ?int $limit, int $offset): string
+    {
+        if (null === $limit) {
+            return '';
+        }
+
+        $params['limit'] = $limit;
+        $params['offset'] = $offset;
+
+        return ' LIMIT :limit OFFSET :offset';
     }
 
     /**
