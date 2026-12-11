@@ -71,6 +71,17 @@ services:
       - wordpress-db
     user: "33:33"
 
+  wordpress-cron:
+    image: wordpress:cli-php8.3
+    volumes:
+      - wordpress_data:/var/www/html
+      - ./docker/wordpress/memory.ini:/usr/local/etc/php/conf.d/memory.ini:ro
+      - ./docker/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+    depends_on:
+      - wordpress-db
+    user: "33:33"
+    command: ["sh", "-c", "while true; do wp cron event run --due-now >/dev/null 2>&1 || true; sleep 60; done"]
+
   frontend:
     image: node:22-alpine
     working_dir: /app

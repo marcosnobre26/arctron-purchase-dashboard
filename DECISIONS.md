@@ -106,3 +106,10 @@ diferentes). Em vez de configurar um proxy no Vite (que só existiria no dev e
 esconderia o problema), habilitamos CORS explícito no `nelmio/cors-bundle`,
 permitindo a origem do frontend via `CORS_ALLOW_ORIGIN`. Isso reflete o cenário
 real de produção, em que frontend e API ficam em origens separadas.
+
+**WP-Cron fora da requisição + serviço dedicado.** `DISABLE_WP_CRON=true`
+desliga o cron inline (que só roda com tráfego) e um container `wordpress-cron`
+executa `wp cron event run --due-now` a cada 60s — o equivalente CLI de chamar
+`wp-cron.php` — drenando a fila do Action Scheduler (webhooks) sem depender de
+visitas ao site; foi o caminho mais simples que funciona (um `while` + `sleep`
+no próprio compose, sem cron interno novo no container do WordPress).

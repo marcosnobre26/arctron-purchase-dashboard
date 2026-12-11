@@ -52,6 +52,10 @@ if ! docker compose exec -T wordpress test -f /var/www/html/wp-config.php; then
         --skip-check
 fi
 
+# 1b. Disable per-request WP-Cron: the dedicated wordpress-cron service triggers
+# it every minute instead (no traffic needed for the webhook queue to drain).
+wp config set DISABLE_WP_CRON true --raw --type=constant >/dev/null
+
 # 2. WordPress core install (idempotent).
 if ! wp core is-installed 2>/dev/null; then
     echo "Installing WordPress..."
