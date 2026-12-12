@@ -261,6 +261,9 @@ O que faria com mais tempo:
   não estão na entidade, então o repositório as grava num `UPDATE` depois do
   `INSERT` (mesma transação). Mapeá-las como campos read-only no XML
   eliminaria o comando extra.
+- Autenticação/autorização: os endpoints da API não têm nenhuma — o enunciado
+  não pediu, mas em produção seriam necessárias (token na borda, sem alcançar o
+  domínio). O webhook do WooCommerce já valida assinatura HMAC-SHA256.
 
 
 

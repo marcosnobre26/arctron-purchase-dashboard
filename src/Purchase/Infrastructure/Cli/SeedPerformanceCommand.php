@@ -156,6 +156,7 @@ final class SeedPerformanceCommand extends Command
     {
         $purchaseIds = [];
         $purchaseRows = [];
+        $interval = ($this->days * 86400) / $this->purchases;
 
         for ($p = 0; $p < $this->purchases; ++$p) {
             $purchaseId = $this->uuid4();
@@ -168,7 +169,7 @@ final class SeedPerformanceCommand extends Command
 
             $discount = (int) round($gross * (($p % 10) / 100));
             $net = $gross - $discount;
-            $purchasedAt = date('Y-m-d H:i:s', time() - (($p * 631) % ($this->days * 86400)));
+            $purchasedAt = date('Y-m-d H:i:s', time() - (int) round($p * $interval));
 
             $purchaseRows[] = [
                 $purchaseId,
