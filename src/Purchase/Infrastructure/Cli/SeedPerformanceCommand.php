@@ -23,6 +23,7 @@ final class SeedPerformanceCommand extends Command
     private int $products;
     private int $purchases;
     private int $itemsPerPurchase;
+    private int $days;
 
     public function __construct(
         private readonly Connection $connection,
@@ -36,7 +37,8 @@ final class SeedPerformanceCommand extends Command
             ->addOption('customers', null, InputOption::VALUE_REQUIRED, 'Number of customers to seed.', '1000')
             ->addOption('products', null, InputOption::VALUE_REQUIRED, 'Number of products to seed.', '1000')
             ->addOption('purchases', null, InputOption::VALUE_REQUIRED, 'Number of purchases to seed.', '50000')
-            ->addOption('items-per-purchase', null, InputOption::VALUE_REQUIRED, 'Items per purchase.', '4');
+            ->addOption('items-per-purchase', null, InputOption::VALUE_REQUIRED, 'Items per purchase.', '4')
+            ->addOption('days', null, InputOption::VALUE_REQUIRED, 'Number of days to spread purchases over.', '365');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -45,8 +47,9 @@ final class SeedPerformanceCommand extends Command
         $this->products = $this->positiveIntOption($input, 'products');
         $this->purchases = $this->positiveIntOption($input, 'purchases');
         $this->itemsPerPurchase = $this->positiveIntOption($input, 'items-per-purchase');
+        $this->days = $this->positiveIntOption($input, 'days');
 
-        if ($this->customers < 1 || $this->products < 1 || $this->purchases < 1 || $this->itemsPerPurchase < 1) {
+        if ($this->customers < 1 || $this->products < 1 || $this->purchases < 1 || $this->itemsPerPurchase < 1 || $this->days < 1) {
             $output->writeln('<error>All options must be positive integers.</error>');
 
             return Command::INVALID;
@@ -163,9 +166,9 @@ final class SeedPerformanceCommand extends Command
                 $gross += $this->quantity($p, $j) * $this->unitPrice($p, $j);
             }
 
-            $discount = (int) round($gross * 0.05);
+            $discount = (int) round($gross * (($p % 10) / 100));
             $net = $gross - $discount;
-            $purchasedAt = date('Y-m-d H:i:s', time() - (($p * 631) % 31536000));
+            $purchasedAt = date('Y-m-d H:i:s', time() - (($p * 631) % ($this->days * 86400)));
 
             $purchaseRows[] = [
                 $purchaseId,

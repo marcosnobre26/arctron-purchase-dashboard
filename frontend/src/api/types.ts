@@ -47,7 +47,7 @@ export interface Purchase {
   customer: {
     name: string;
     email: string;
-    document: string;
+    document: string | null;
   };
   items: PurchaseItem[];
 }

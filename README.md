@@ -16,9 +16,9 @@ Os cinco requisitos de `docs/DESAFIO.md`:
 | 4. Frontend com dashboard + listagem com busca | [frontend/](frontend/) (React + Vite + TypeScript), http://localhost:5173 | completo |
 | 5. Integrar com uma plataforma de e-commerce | WooCommerce — [Ecommerce/WooCommerce](src/Purchase/Infrastructure/Ecommerce/WooCommerce/) | completo |
 
-Restrições atendidas: Symfony, PostgreSQL, React, Docker, README. Os únicos
-diferenciais não feitos são broker de mensagens (RabbitMQ/Kafka) e testes de
-carga; detalhes em "Decisões e limitações".
+Restrições atendidas: Symfony, PostgreSQL, React, Docker, README. Alguns
+diferenciais do enunciado não foram feitos (ex.: broker de mensagens, GraphQL);
+veja "Decisões e limitações".
 
 ## Como rodar
 
@@ -29,11 +29,18 @@ Do zero até o dashboard na tela. Portas: **8080** API, **5173** frontend,
 make install     # cria .env a partir de .env.example (se faltar), builda as imagens e instala o composer
 make up          # sobe tudo: php, nginx, postgres, frontend, wordpress, mariadb, cron
 make migrate     # aplica as migrations no banco da aplicação (PostgreSQL)
+make demo-data   # opcional: popula o dashboard com 30 clientes, 15 produtos e 200 compras
 make woo-setup   # provisiona WordPress + WooCommerce (idempotente)
 ```
 
 Depois abra http://localhost:5173. Se a página não carregar de primeira,
 aguarde o Vite subir (o `make up` deixa o dev server em segundo plano).
+
+O `make demo-data` é opcional: sem ele o dashboard abre vazio (o `woo-setup`
+cria produtos, não compras). Ele usa o `app:seed-performance` com parâmetros
+menores (30 clientes, 15 produtos, 200 compras espalhadas nos últimos 90 dias,
+descontos variados), suficiente para todos os filtros e métricas terem o que
+mostrar.
 
 Variáveis do `.env.example` (todas com default seguro; ajuste os segredos):
 
@@ -69,6 +76,11 @@ Para rodar só o lint do frontend:
 ```bash
 make frontend-lint
 ```
+
+O seeder de **volume** usado no benchmark de desempenho é o
+`app:seed-performance` (`docker compose exec php php bin/console
+app:seed-performance --no-debug`, 50.000 compras). É separado do
+`make demo-data`, que usa o mesmo comando com parâmetros menores.
 
 ## A API
 
@@ -121,26 +133,28 @@ Lista compras com filtros. Parâmetros de query, todos opcionais e combináveis:
 padrão 20), `offset`.
 
 ```bash
-curl 'http://localhost:8080/purchases?referenceCode=WC-14'
+curl 'http://localhost:8080/purchases?referenceCode=PERF-000001'
 ```
 
 ```json
-{"items":[{"referenceCode":"WC-14","purchasedAt":"2026-12-11T20:39:34+00:00","grossAmount":"155.00","discountAmount":"0.00","netAmount":"155.00","notes":null,"customer":{"name":"Ana Souza","email":"ana@example.com","document":""},"items":[{"productName":"Caneta","quantity":3,"unitPrice":"25.00","lineTotal":"75.00"},{"productName":"Caderno","quantity":2,"unitPrice":"40.00","lineTotal":"80.00"}]}],"total":1,"limit":20,"offset":0}
+{"items":[{"referenceCode":"PERF-000001","purchasedAt":"2026-12-12T11:53:37+00:00","grossAmount":"121.15","discountAmount":"0.00","netAmount":"121.15","notes":null,"customer":{"name":"Customer 0001","email":"customer0001@example.com","document":"00000000001"},"items":[{"productName":"Product 0001","quantity":1,"unitPrice":"10.00","lineTotal":"10.00"},{"productName":"Product 0002","quantity":4,"unitPrice":"10.05","lineTotal":"40.20"},{"productName":"Product 0003","quantity":2,"unitPrice":"10.10","lineTotal":"20.20"},{"productName":"Product 0004","quantity":5,"unitPrice":"10.15","lineTotal":"50.75"}]}],"total":1,"limit":20,"offset":0}
 ```
 
 Período incompleto/invertido ou faixa invertida (`minAmount > maxAmount`)
-devolve `422 invalid_query`.
+devolve `422 invalid_query`. Cliente sem CPF devolve `"document": null`, não
+string vazia.
 
 ### GET /purchases/metrics
 
-As 7 métricas escalares num único JSON. Aceita `from`/`to`.
+As 7 métricas escalares num único JSON. Aceita `from`/`to`. Exemplo com
+`make demo-data` (200 compras):
 
 ```bash
 curl 'http://localhost:8080/purchases/metrics'
 ```
 
 ```json
-{"purchasesCount":50003,"totalNetAmount":"143297459.63","averageNetAmount":"2865.78","totalDiscountAmount":"7541990.85","averageDiscountAmount":"150.83","totalProductsAmount":"150839450.48","averageProductUnitPrice":"251.40"}
+{"purchasesCount":200,"totalNetAmount":"52692.00","averageNetAmount":"263.46","totalDiscountAmount":"2558.00","averageDiscountAmount":"12.79","totalProductsAmount":"55250.00","averageProductUnitPrice":"23.01"}
 ```
 
 ### GET /purchases/metrics/by-customer e /by-product
@@ -153,7 +167,7 @@ curl 'http://localhost:8080/purchases/metrics/by-product?limit=5'
 ```
 
 ```json
-{"totalNetAmountByCustomer":[{"customerId":"…","customerName":"Customer 0001","amount":"143042.84"}],"averageNetAmountByCustomer":[{"customerId":"…","customerName":"Customer 0001","amount":"2860.86"}]}
+{"totalNetAmountByCustomer":[{"customerId":"…","customerName":"Customer 0001","amount":"1830.85"}],"averageNetAmountByCustomer":[{"customerId":"…","customerName":"Customer 0001","amount":"261.55"}]}
 ```
 
 ### POST /integrations/woocommerce/orders
@@ -190,7 +204,8 @@ Passo a passo para criar um pedido e vê-lo na API:
    preciso rodar nenhum comando.
 
    ```bash
-   curl 'http://localhost:8080/purchases?referenceCode=WC-14'
+   curl 'http://localhost:8080/purchases'                        # lista todas
+   curl 'http://localhost:8080/purchases?referenceCode=WC-15'    # troque 15 pelo id do seu pedido
    ```
 
    Se quiser forçar agora, use o atalho opcional `make woo-flush` (roda
@@ -237,6 +252,15 @@ O que faria com mais tempo:
   string decimal, sem `Number`).
 - Frontend com cobertura de testes (hoje tem lint + type-check, sem testes de
   componente).
+- Conferência do `amount` no controller: hoje o controller soma os `line_total`
+  para conferir o bruto declarado, e o `Purchase::register()` soma de novo para
+  gravar o `gross_amount` — duas somas em lugares diferentes, risco de
+  divergirem. O domínio deveria receber o valor declarado e conferir
+  internamente.
+- Colunas derivadas não mapeadas: `gross_amount`, `net_amount` e `line_total`
+  não estão na entidade, então o repositório as grava num `UPDATE` depois do
+  `INSERT` (mesma transação). Mapeá-las como campos read-only no XML
+  eliminaria o comando extra.
 
 
 

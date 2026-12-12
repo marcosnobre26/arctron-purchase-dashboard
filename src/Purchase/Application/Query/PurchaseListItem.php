@@ -18,7 +18,7 @@ final readonly class PurchaseListItem
         public ?string $notes,
         public string $customerName,
         public string $customerEmail,
-        public string $customerDocument,
+        public ?string $customerDocument,
         public array $items,
     ) {
     }

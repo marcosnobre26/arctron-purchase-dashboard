@@ -36,6 +36,9 @@ test: ## Run the test suite
 migrate: ## Run pending database migrations
 	docker compose exec php php bin/console doctrine:migrations:migrate --allow-no-migration --no-interaction
 
+demo-data: ## Seed a small realistic demo dataset (30 customers, 15 products, 200 purchases over 90 days)
+	docker compose exec -T php php bin/console app:seed-performance --no-debug --customers=30 --products=15 --purchases=200 --days=90
+
 woo-setup: ## Provision WordPress + WooCommerce locally (idempotent)
 	@bash bin/woo_setup.sh
 
@@ -48,4 +51,4 @@ frontend-lint: ## Lint the React frontend (ESLint + TypeScript)
 
 qa: lint stan deptrac test frontend-lint ## Run all quality checks
 
-.PHONY: help install up down shell lint stan deptrac test migrate woo-setup woo-flush frontend-lint qa
+.PHONY: help install up down shell lint stan deptrac test migrate demo-data woo-setup woo-flush frontend-lint qa

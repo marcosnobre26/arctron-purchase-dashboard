@@ -55,7 +55,7 @@ final class PurchasesQuery
                 notes: $this->asNullableString($row['notes']),
                 customerName: $this->asString($row['customer_name']),
                 customerEmail: $this->asString($row['customer_email']),
-                customerDocument: $this->asString($row['customer_document']),
+                customerDocument: $this->asNullableString($row['customer_document']),
                 items: $itemsByPurchase[$this->asString($row['id'])] ?? [],
             );
         }

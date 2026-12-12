@@ -116,6 +116,12 @@ final class WooCommerceWebhookTest extends WebTestCase
             ['fulano@example.com'],
         );
         $this->assertNull($document);
+
+        // GET /purchases must serialize the missing document as null, not "".
+        $client->request('GET', '/purchases', ['customerEmail' => 'fulano@example.com']);
+        $this->assertResponseStatusCodeSame(200);
+        $list = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertNull($list['items'][0]['customer']['document']);
     }
 
     private function reset(): void
