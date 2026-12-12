@@ -16,6 +16,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Composer.
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# Trust the repo mounted from the host (owned by the host user) so git/composer
+# don't print "detected dubious ownership" on a fresh clone.
+RUN git config --global --add safe.directory /var/www/html
+
 WORKDIR /var/www/html
 
 # Development-friendly Opcache settings.

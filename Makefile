@@ -10,8 +10,8 @@ install: ## Build images and install PHP dependencies
 	docker compose build
 	docker compose run --rm --no-deps php composer install --no-interaction --prefer-dist
 
-up: ## Start the containers (detached)
-	docker compose up -d
+up: ## Start the containers (detached, wait until healthy)
+	docker compose up -d --wait
 
 down: ## Stop and remove the containers
 	docker compose down

@@ -6,7 +6,8 @@ services:
     volumes:
       - .:/var/www/html
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     command: ["sh", "-c", "mkdir -p /var/www/html/var && chown -R www-data:www-data /var/www/html/var && php-fpm"]
 
   nginx:
@@ -63,6 +64,7 @@ services:
 
   wp-cli:
     image: wordpress:cli-php8.3
+    profiles: ["cli"]
     volumes:
       - wordpress_data:/var/www/html
       - ./docker/wordpress/memory.ini:/usr/local/etc/php/conf.d/memory.ini:ro
