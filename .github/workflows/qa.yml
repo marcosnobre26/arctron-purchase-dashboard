@@ -49,11 +49,11 @@ jobs:
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
           restore-keys: ${{ runner.os }}-composer-
 
-      - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist
-
       - name: Prepare environment
         run: cp .env.example .env
+        
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
 
       - name: PHPStan
         run: vendor/bin/phpstan analyse --no-progress
