@@ -44,6 +44,16 @@ final class ListPurchasesTest extends WebTestCase
         $this->assertCodes(['/purchases?customerEmail=alice@example.com&minAmount=30'], ['REF-LIST-3']);
     }
 
+    public function testFilterBySingleDayCoversTheWholeDay(): void
+    {
+        $this->assertCodes(['/purchases?from=2026-12-10&to=2026-12-10'], ['REF-LIST-2']);
+    }
+
+    public function testFilterWithExplicitTimeIsExact(): void
+    {
+        $this->assertCodes(['/purchases?from=2026-12-10T00:00:00&to=2026-12-10T00:00:00'], []);
+    }
+
     public function testPagination(): void
     {
         $client = static::createClient();

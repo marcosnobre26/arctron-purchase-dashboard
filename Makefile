@@ -5,10 +5,11 @@ help: ## Show available targets
 	@printf "Usage: make [target]\n\n"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
-install: ## Build images and install PHP dependencies
+install: ## Build images and install PHP and frontend dependencies
 	@test -f .env || cp .env.example .env
 	docker compose build
 	docker compose run --rm --no-deps php composer install --no-interaction --prefer-dist
+	docker compose run --rm --no-deps frontend npm install
 
 up: ## Start the containers (detached, wait until healthy)
 	docker compose up -d --wait
@@ -46,8 +47,10 @@ woo-flush: ## Force-run the WooCommerce webhook queue now (optional shortcut)
 	docker compose run --rm wp-cli wp action-scheduler run
 
 frontend-lint: ## Lint the React frontend (ESLint + TypeScript)
+	docker compose run --rm --no-deps frontend sh -c "test -d node_modules || npm install"
 	docker compose run --rm --no-deps frontend npm run lint
 	docker compose run --rm --no-deps frontend npm run build
+
 
 qa: lint stan deptrac test frontend-lint ## Run all quality checks
 

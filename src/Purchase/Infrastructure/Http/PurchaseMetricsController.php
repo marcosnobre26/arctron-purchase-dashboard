@@ -135,7 +135,7 @@ final class PurchaseMetricsController
         }
 
         if ($hasTo) {
-            $to = $this->parseIso8601($request->query->get('to'));
+            $to = $this->parseIso8601($request->query->get('to'), true);
 
             if (null === $to) {
                 $errors['to'] = 'Must be a valid ISO-8601 date.';
@@ -192,7 +192,7 @@ final class PurchaseMetricsController
         return [$errors, $limit, $offset];
     }
 
-    private function parseIso8601(mixed $value): ?\DateTimeImmutable
+    private function parseIso8601(mixed $value, bool $endOfDayWhenDateOnly = false): ?\DateTimeImmutable
     {
         if (!is_string($value) || 1 !== preg_match(self::ISO_8601_PATTERN, $value, $matches)) {
             return null;
@@ -203,10 +203,17 @@ final class PurchaseMetricsController
         }
 
         try {
-            return new \DateTimeImmutable($value);
+            $date = new \DateTimeImmutable($value);
         } catch (\Exception) {
             return null;
         }
+
+        // "2026-12-10" delimita o dia inteiro; "2026-12-10T14:00" é um instante.
+        if ($endOfDayWhenDateOnly && !str_contains($value, 'T')) {
+            return $date->setTime(23, 59, 59);
+        }
+
+        return $date;
     }
 
     /**
