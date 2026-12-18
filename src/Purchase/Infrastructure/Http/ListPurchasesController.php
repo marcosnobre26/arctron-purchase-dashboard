@@ -214,7 +214,6 @@ final class ListPurchasesController
             return null;
         }
 
-        // "2026-12-10" delimita o dia inteiro; "2026-12-10T14:00" é um instante.
         if ($endOfDayWhenDateOnly && !str_contains($value, 'T')) {
             return $date->setTime(23, 59, 59);
         }
