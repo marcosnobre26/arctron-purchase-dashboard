@@ -257,10 +257,10 @@ O que faria com mais tempo:
   gravar o `gross_amount` — duas somas em lugares diferentes, risco de
   divergirem. O domínio deveria receber o valor declarado e conferir
   internamente.
-- Colunas derivadas não mapeadas: `gross_amount`, `net_amount` e `line_total`
-  não estão na entidade, então o repositório as grava num `UPDATE` depois do
-  `INSERT` (mesma transação). Mapeá-las como campos read-only no XML
-  eliminaria o comando extra.
+- Colunas derivadas não mapeadas: `gross_amount` e `net_amount` não estão na
+  entidade, então o repositório as grava num `UPDATE` depois do `INSERT` (mesma
+  transação). Mapeá-las como campos read-only no XML eliminaria o comando
+  extra. (`line_total` já é mapeado: o item guarda o total da linha.)
 - Autenticação/autorização: os endpoints da API não têm nenhuma — o enunciado
   não pediu, mas em produção seriam necessárias (token na borda, sem alcançar o
   domínio). O webhook do WooCommerce já valida assinatura HMAC-SHA256.

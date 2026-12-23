@@ -14,8 +14,12 @@ use App\Purchase\Domain\ValueObject\Money;
  *
  * Two real-world traps are handled here on purpose:
  *  1. WooCommerce's "total" is the LIQUID total (products - discount + shipping
- *     + taxes). Our "amount" is the GROSS product amount, so it is derived from
- *     line_items (price x quantity), never from "total".
+ *     + taxes), and line_items[].price / line_items[].total already have the
+ *     coupon applied. Our gross is the product amount BEFORE discounts, so each
+ *     line comes from line_items[].subtotal, and discount_total is subtracted
+ *     once, by the domain. When the subtotal is not a multiple of the quantity
+ *     (3 units for 100.00), the subtotal is kept as the line total and the unit
+ *     price is rounded half-up (33.33), so no cent is lost.
  *  2. WooCommerce has no CPF field by default. When the order meta has no CPF,
  *     customerDocument is null and the find-or-create falls back to email.
  *
