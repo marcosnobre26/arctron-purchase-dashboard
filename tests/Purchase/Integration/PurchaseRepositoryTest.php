@@ -66,6 +66,52 @@ final class PurchaseRepositoryTest extends KernelTestCase
         self::assertSame('17.50', $found->netAmount()->toDecimalString());
     }
 
+    public function testStoredLineTotalIsReadBackInsteadOfRecalculated(): void
+    {
+        $connection = $this->entityManager->getConnection();
+        $suffix = bin2hex(random_bytes(4));
+
+        $customerId = CustomerId::generate();
+        $productId = ProductId::generate();
+
+        $connection->executeStatement(
+            'INSERT INTO customers (id, name, email, document, created_at) VALUES (?, ?, ?, ?, now())',
+            [$customerId->toString(), 'LT '.$suffix, 'lt-'.$suffix.'@example.com', null],
+        );
+        $connection->executeStatement(
+            'INSERT INTO products (id, name, created_at) VALUES (?, ?, now())',
+            [$productId->toString(), 'Product LT '.$suffix],
+        );
+
+        $referenceCode = ReferenceCode::fromString('IT-LT-'.$suffix);
+
+        $this->repository->save(Purchase::register(
+            PurchaseId::generate(),
+            $referenceCode,
+            $customerId,
+            new \DateTimeImmutable('2026-12-09 10:00:00'),
+            [PurchaseItem::create($productId, 3, Money::fromCents(3333), Money::fromCents(10000))],
+            Money::zero(),
+        ));
+
+        $this->entityManager->clear();
+
+        $found = $this->repository->findByReferenceCode($referenceCode);
+
+        self::assertNotNull($found);
+        self::assertSame('33.33', $found->items()[0]->unitPrice()->toDecimalString());
+        self::assertSame('100.00', $found->items()[0]->lineTotal()->toDecimalString());
+        self::assertSame('100.00', $found->grossAmount()->toDecimalString());
+        self::assertSame('100.00', $connection->fetchOne(
+            'SELECT gross_amount FROM purchases WHERE reference_code = ?',
+            [$referenceCode->toString()],
+        ));
+        self::assertSame('100.00', $connection->fetchOne(
+            'SELECT line_total FROM purchase_items WHERE purchase_id = ?',
+            [$found->id()->toString()],
+        ));
+    }
+
     public function testDuplicateReferenceCodeThrowsPurchaseAlreadyRegistered(): void
     {
         $connection = $this->entityManager->getConnection();

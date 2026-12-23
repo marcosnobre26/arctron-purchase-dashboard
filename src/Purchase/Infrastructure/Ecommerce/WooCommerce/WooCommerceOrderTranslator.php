@@ -6,6 +6,7 @@ namespace App\Purchase\Infrastructure\Ecommerce\WooCommerce;
 
 use App\Purchase\Application\Command\RegisterPurchaseCommand;
 use App\Purchase\Domain\ValueObject\Email;
+use App\Purchase\Domain\ValueObject\Money;
 
 /**
  * Translates a WooCommerce "order.created" webhook payload into a
@@ -72,7 +73,7 @@ final class WooCommerceOrderTranslator
     }
 
     /**
-     * @return list<array{productName: string, quantity: int, unitPrice: string}>
+     * @return list<array{productName: string, quantity: int, unitPrice: string, lineTotal: string}>
      */
     private function extractItems(mixed $lineItems): array
     {
@@ -89,13 +90,20 @@ final class WooCommerceOrderTranslator
 
             $name = $this->string($line['name'] ?? null);
             $quantity = $this->int($line['quantity'] ?? null);
-            $price = $this->price($line['price'] ?? null);
 
             if ('' === $name || $quantity <= 0) {
                 continue;
             }
 
-            $items[] = ['productName' => $name, 'quantity' => $quantity, 'unitPrice' => $price];
+            $subtotal = Money::fromDecimalString($this->price($line['subtotal'] ?? null));
+            $unitPrice = Money::fromCents(intdiv(2 * $subtotal->cents() + $quantity, 2 * $quantity));
+
+            $items[] = [
+                'productName' => $name,
+                'quantity' => $quantity,
+                'unitPrice' => $unitPrice->toDecimalString(),
+                'lineTotal' => $subtotal->toDecimalString(),
+            ];
         }
 
         return $items;

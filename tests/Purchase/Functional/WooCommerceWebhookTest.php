@@ -29,9 +29,47 @@ final class WooCommerceWebhookTest extends WebTestCase
 
         $this->assertSame('WC-123', $row['reference_code']);
         $this->assertSame('90.00', $row['gross_amount']);
-        $this->assertSame('10.00', $row['discount_amount']);
-        $this->assertSame('80.00', $row['net_amount']);
+        $this->assertSame('9.00', $row['discount_amount']);
+        $this->assertSame('81.00', $row['net_amount']);
         $this->assertSame('Produto enviado por SEDEX', $row['notes']);
+    }
+
+    public function testLineSubtotalNotDivisibleByQuantityKeepsEveryCent(): void
+    {
+        $client = static::createClient();
+        $this->reset();
+
+        $payload = json_decode($this->fixture(), true, flags: JSON_THROW_ON_ERROR);
+        $payload['discount_total'] = '10.00';
+        $payload['line_items'] = [[
+            'id' => 13,
+            'name' => 'Agenda',
+            'quantity' => 3,
+            'subtotal' => '100.00',
+            'total' => '90.00',
+            'price' => 30,
+        ]];
+        $body = (string) json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        $client->request('POST', '/integrations/woocommerce/orders', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X-WC-Webhook-Signature' => $this->signature($body),
+        ], $body);
+
+        $this->assertResponseStatusCodeSame(201);
+
+        $row = $this->connection()->fetchAssociative(
+            'SELECT p.gross_amount, p.discount_amount, p.net_amount, i.unit_price, i.line_total
+               FROM purchases p JOIN purchase_items i ON i.purchase_id = p.id
+              WHERE p.reference_code = ?',
+            ['WC-123'],
+        );
+
+        $this->assertSame('100.00', $row['gross_amount']);
+        $this->assertSame('10.00', $row['discount_amount']);
+        $this->assertSame('90.00', $row['net_amount']);
+        $this->assertSame('33.33', $row['unit_price']);
+        $this->assertSame('100.00', $row['line_total']);
     }
 
     public function testInvalidSignatureReturns401AndCreatesNothing(): void

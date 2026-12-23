@@ -9,7 +9,7 @@ use App\Purchase\Domain\ValueObject\Email;
 final readonly class RegisterPurchaseCommand
 {
     /**
-     * @param list<array{productName: string, quantity: int, unitPrice: string}> $items
+     * @param list<array{productName: string, quantity: int, unitPrice: string, lineTotal?: string}> $items
      */
     public function __construct(
         public string $referenceCode,

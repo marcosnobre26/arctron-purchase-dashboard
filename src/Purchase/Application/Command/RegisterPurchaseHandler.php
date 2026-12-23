@@ -82,7 +82,7 @@ final class RegisterPurchaseHandler
     }
 
     /**
-     * @param list<array{productName: string, quantity: int, unitPrice: string}> $items
+     * @param list<array{productName: string, quantity: int, unitPrice: string, lineTotal?: string}> $items
      *
      * @return list<PurchaseItem>
      */
@@ -109,6 +109,7 @@ final class RegisterPurchaseHandler
                 $resolved[$name]->id(),
                 $item['quantity'],
                 Money::fromDecimalString($item['unitPrice']),
+                isset($item['lineTotal']) ? Money::fromDecimalString($item['lineTotal']) : null,
             );
         }
 

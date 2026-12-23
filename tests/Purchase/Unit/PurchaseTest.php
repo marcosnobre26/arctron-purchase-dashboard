@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Purchase\Unit;
 
 use App\Purchase\Domain\Exception\DiscountExceedsGrossAmount;
+use App\Purchase\Domain\Exception\InvalidArgumentException;
 use App\Purchase\Domain\Exception\InvalidDiscount;
 use App\Purchase\Domain\Exception\InvalidQuantity;
 use App\Purchase\Domain\Exception\PurchaseMustHaveItems;
@@ -31,6 +32,37 @@ final class PurchaseTest extends TestCase
         $purchase = $this->createPurchase(Money::fromCents(250));
 
         $this->assertSame(2700, $purchase->netAmount()->cents());
+    }
+
+    public function testExplicitLineTotalIsUsedForGrossWhenUnitPriceIsRounded(): void
+    {
+        $item = PurchaseItem::create(ProductId::generate(), 3, Money::fromCents(3333), Money::fromCents(10000));
+
+        $purchase = Purchase::register(
+            PurchaseId::generate(),
+            ReferenceCode::fromString('REF-ROUND'),
+            CustomerId::generate(),
+            new \DateTimeImmutable('2026-12-09 10:00:00'),
+            [$item],
+            Money::zero(),
+        );
+
+        $this->assertSame(10000, $item->lineTotal()->cents());
+        $this->assertSame(10000, $purchase->grossAmount()->cents());
+    }
+
+    public function testLineTotalDefaultsToUnitPriceTimesQuantity(): void
+    {
+        $item = PurchaseItem::create(ProductId::generate(), 3, Money::fromCents(3333));
+
+        $this->assertSame(9999, $item->lineTotal()->cents());
+    }
+
+    public function testLineTotalMustBeWithinRoundingOfUnitPriceTimesQuantity(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        PurchaseItem::create(ProductId::generate(), 3, Money::fromCents(3333), Money::fromCents(10002));
     }
 
     public function testRegisterThrowsWhenItemsAreEmpty(): void

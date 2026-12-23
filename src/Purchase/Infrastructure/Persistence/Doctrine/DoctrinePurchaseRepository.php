@@ -42,16 +42,6 @@ final class DoctrinePurchaseRepository implements PurchaseRepository
                 ],
             );
 
-            foreach ($purchase->items() as $item) {
-                $connection->executeStatement(
-                    'UPDATE purchase_items SET line_total = ? WHERE id = ?',
-                    [
-                        $item->lineTotal()->toDecimalString(),
-                        $item->id()->toString(),
-                    ],
-                );
-            }
-
             $connection->commit();
         } catch (UniqueConstraintViolationException $exception) {
             $connection->rollBack();

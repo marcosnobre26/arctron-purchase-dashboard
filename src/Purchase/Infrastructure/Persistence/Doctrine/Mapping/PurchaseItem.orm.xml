@@ -10,6 +10,7 @@
         <field name="productId" type="product_id" column="product_id" />
         <field name="quantity" type="integer" column="quantity" />
         <field name="unitPrice" type="money" column="unit_price" />
+        <field name="lineTotal" type="money" column="line_total" />
     </entity>
 
 </doctrine-mapping>
