@@ -61,8 +61,8 @@ make qa
 1. `lint` — PHP-CS-Fixer (dry-run).
 2. `stan` — PHPStan no nível máximo.
 3. `deptrac` — regras de arquitetura, `--fail-on-uncovered`.
-4. `test` — cria/migra o banco de teste e roda o PHPUnit. **50 testes** no total
-   (19 unit, 6 integration, 25 functional).
+4. `test` — cria/migra o banco de teste e roda o PHPUnit. **64 testes** no total
+   (25 unit, 11 integration, 28 functional).
 5. `frontend-lint` — ESLint + `tsc && vite build` do frontend.
 
 Para rodar só um grupo:
