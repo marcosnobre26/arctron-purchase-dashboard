@@ -14,6 +14,18 @@ use Doctrine\ORM\EntityManagerInterface;
 
 final class DoctrinePurchaseRepository implements PurchaseRepository
 {
+    private const REFERENCE_CODE_CONSTRAINT = 'uq_purchases_reference_code';
+
+    /**
+     * Unique constraints hit when a concurrent request created the same
+     * product or customer first: the operation is safe to retry.
+     */
+    private const CONCURRENT_CREATION_CONSTRAINTS = [
+        'uq_products_name',
+        'uq_customers_email',
+        'uq_customers_document',
+    ];
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
     ) {
@@ -47,13 +59,33 @@ final class DoctrinePurchaseRepository implements PurchaseRepository
             $connection->rollBack();
             $this->entityManager->clear();
 
-            throw new PurchaseAlreadyRegistered(sprintf('Purchase with reference code "%s" is already registered.', $purchase->referenceCode()->toString()), previous: $exception);
+            $constraint = $this->violatedConstraint($exception);
+
+            if (self::REFERENCE_CODE_CONSTRAINT === $constraint) {
+                throw new PurchaseAlreadyRegistered(sprintf('Purchase with reference code "%s" is already registered.', $purchase->referenceCode()->toString()), previous: $exception);
+            }
+
+            if (in_array($constraint, self::CONCURRENT_CREATION_CONSTRAINTS, true)) {
+                throw new ConcurrentEntityCreation($constraint, $exception);
+            }
+
+            throw $exception;
         } catch (\Throwable $exception) {
             $connection->rollBack();
             $this->entityManager->clear();
 
             throw $exception;
         }
+    }
+
+    private function violatedConstraint(UniqueConstraintViolationException $exception): ?string
+    {
+        // PostgreSQL: duplicate key value violates unique constraint "uq_products_name"
+        if (1 === preg_match('/unique constraint "([^"]+)"/', $exception->getMessage(), $matches)) {
+            return $matches[1];
+        }
+
+        return null;
     }
 
     public function findByReferenceCode(ReferenceCode $code): ?Purchase

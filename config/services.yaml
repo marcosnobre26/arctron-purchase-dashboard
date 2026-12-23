@@ -20,7 +20,9 @@ services:
     App\:
         resource: '../src/'
 
-    App\Purchase\Application\Command\RegisterPurchaseHandler:
+    # Only the retrying decorator handles RegisterPurchaseCommand; the
+    # application handler it wraps is a plain service, not a bus handler.
+    App\Purchase\Infrastructure\Messenger\RetryingRegisterPurchaseHandler:
         tags:
             - { name: messenger.message_handler, bus: command.bus }
 

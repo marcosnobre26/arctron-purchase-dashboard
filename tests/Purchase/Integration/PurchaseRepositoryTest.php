@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Tests\Purchase\Integration;
 
 use App\Purchase\Domain\Exception\PurchaseAlreadyRegistered;
+use App\Purchase\Domain\Model\Customer;
+use App\Purchase\Domain\Model\Product;
 use App\Purchase\Domain\Model\Purchase;
 use App\Purchase\Domain\Model\PurchaseItem;
 use App\Purchase\Domain\ValueObject\CustomerId;
+use App\Purchase\Domain\ValueObject\Email;
 use App\Purchase\Domain\ValueObject\Money;
 use App\Purchase\Domain\ValueObject\ProductId;
 use App\Purchase\Domain\ValueObject\PurchaseId;
 use App\Purchase\Domain\ValueObject\ReferenceCode;
+use App\Purchase\Infrastructure\Persistence\Doctrine\ConcurrentEntityCreation;
 use App\Purchase\Infrastructure\Persistence\Doctrine\DoctrinePurchaseRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -158,5 +162,78 @@ final class PurchaseRepositoryTest extends KernelTestCase
         }
 
         self::assertInstanceOf(PurchaseAlreadyRegistered::class, $exception);
+    }
+
+    public function testProductNameConflictIsConcurrentCreationNotDuplicatePurchase(): void
+    {
+        $connection = $this->entityManager->getConnection();
+        $suffix = bin2hex(random_bytes(4));
+        $name = 'Product Race '.$suffix;
+
+        $customer = Customer::create('Race '.$suffix, Email::fromString('race-'.$suffix.'@example.com'), null);
+        $this->entityManager->persist($customer);
+
+        $connection->executeStatement(
+            'INSERT INTO products (id, name, created_at) VALUES (?, ?, now())',
+            [ProductId::generate()->toString(), $name],
+        );
+        $product = Product::create($name);
+        $this->entityManager->persist($product);
+
+        $exception = $this->saveAndCatch(Purchase::register(
+            PurchaseId::generate(),
+            ReferenceCode::fromString('IT-RACE-'.$suffix),
+            $customer->id(),
+            new \DateTimeImmutable('2026-12-09 10:00:00'),
+            [PurchaseItem::create($product->id(), 1, Money::fromCents(1000))],
+            Money::zero(),
+        ));
+
+        self::assertInstanceOf(ConcurrentEntityCreation::class, $exception);
+        self::assertSame('uq_products_name', $exception->constraint);
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM purchases WHERE reference_code = ?', ['IT-RACE-'.$suffix]));
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM customers WHERE email = ?', ['race-'.$suffix.'@example.com']));
+    }
+
+    public function testCustomerEmailConflictIsConcurrentCreation(): void
+    {
+        $connection = $this->entityManager->getConnection();
+        $suffix = bin2hex(random_bytes(4));
+        $email = 'race-email-'.$suffix.'@example.com';
+        $productId = ProductId::generate();
+
+        $connection->executeStatement(
+            'INSERT INTO products (id, name, created_at) VALUES (?, ?, now())',
+            [$productId->toString(), 'Product Email '.$suffix],
+        );
+        $connection->executeStatement(
+            'INSERT INTO customers (id, name, email, document, created_at) VALUES (?, ?, ?, NULL, now())',
+            [CustomerId::generate()->toString(), 'Winner', $email],
+        );
+        $customer = Customer::create('Loser', Email::fromString($email), null);
+        $this->entityManager->persist($customer);
+
+        $exception = $this->saveAndCatch(Purchase::register(
+            PurchaseId::generate(),
+            ReferenceCode::fromString('IT-RACE-EMAIL-'.$suffix),
+            $customer->id(),
+            new \DateTimeImmutable('2026-12-09 10:00:00'),
+            [PurchaseItem::create($productId, 1, Money::fromCents(1000))],
+            Money::zero(),
+        ));
+
+        self::assertInstanceOf(ConcurrentEntityCreation::class, $exception);
+        self::assertSame('uq_customers_email', $exception->constraint);
+    }
+
+    private function saveAndCatch(Purchase $purchase): ?\Throwable
+    {
+        try {
+            $this->repository->save($purchase);
+        } catch (\Throwable $thrown) {
+            return $thrown;
+        }
+
+        return null;
     }
 }
