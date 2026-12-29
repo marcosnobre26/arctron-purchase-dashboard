@@ -343,12 +343,12 @@ final class PurchaseMetricsQuery
     ): void {
         if (null !== $from) {
             $conditions[] = sprintf('%s >= :from', $column);
-            $params['from'] = $from->format('Y-m-d H:i:s');
+            $params['from'] = $from->format('Y-m-d H:i:sP');
         }
 
         if (null !== $to) {
             $conditions[] = sprintf('%s <= :to', $column);
-            $params['to'] = $to->format('Y-m-d H:i:s');
+            $params['to'] = $to->format('Y-m-d H:i:sP');
         }
     }
 }

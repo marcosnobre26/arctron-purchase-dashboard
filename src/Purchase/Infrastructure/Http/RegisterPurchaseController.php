@@ -73,7 +73,7 @@ final class RegisterPurchaseController
 
         $command = new RegisterPurchaseCommand(
             referenceCode: $payload['referenceCode'],
-            purchasedAt: new \DateTimeImmutable($payload['purchasedAt']),
+            purchasedAt: new \DateTimeImmutable($payload['purchasedAt'], StoreTimezone::get()),
             discountAmount: $payload['discountAmount'],
             notes: $payload['notes'] ?? null,
             customerName: $payload['customer']['name'],

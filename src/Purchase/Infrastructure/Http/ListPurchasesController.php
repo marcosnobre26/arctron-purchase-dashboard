@@ -209,7 +209,7 @@ final class ListPurchasesController
         }
 
         try {
-            $date = new \DateTimeImmutable($value);
+            $date = new \DateTimeImmutable($value, StoreTimezone::get());
         } catch (\Exception) {
             return null;
         }

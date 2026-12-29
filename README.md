@@ -61,8 +61,8 @@ make qa
 1. `lint` — PHP-CS-Fixer (dry-run).
 2. `stan` — PHPStan no nível máximo.
 3. `deptrac` — regras de arquitetura, `--fail-on-uncovered`.
-4. `test` — cria/migra o banco de teste e roda o PHPUnit. **64 testes** no total
-   (25 unit, 11 integration, 28 functional).
+4. `test` — cria/migra o banco de teste e roda o PHPUnit. **67 testes** no total
+   (25 unit, 11 integration, 31 functional).
 5. `frontend-lint` — ESLint + `tsc && vite build` do frontend.
 
 Para rodar só um grupo:
@@ -241,6 +241,10 @@ aqui) e a prova de desempenho dos índices em
 
 - Decisões: [DECISIONS.md](DECISIONS.md).
 - Prova de desempenho (EXPLAIN): [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+- Fuso horário: as datas são gravadas em UTC. Data recebida sem fuso, inclusive
+  nos filtros por dia, é lida no horário de São Paulo; fuso explícito é
+  respeitado. Para lojas em outros fusos, o valor precisaria ser configurável.
 
 O que faria com mais tempo:
 

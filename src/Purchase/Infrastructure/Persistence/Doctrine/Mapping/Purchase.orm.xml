@@ -8,7 +8,7 @@
 
         <field name="referenceCode" type="reference_code" column="reference_code" length="100" />
         <field name="customerId" type="customer_id" column="customer_id" />
-        <field name="purchasedAt" type="datetime_immutable" column="purchased_at" />
+        <field name="purchasedAt" type="datetimetz_immutable" column="purchased_at" />
         <field name="discount" type="money" column="discount_amount" />
         <field name="notes" type="text" column="notes" nullable="true" />
     </entity>

@@ -107,12 +107,12 @@ final class PurchasesQuery
 
         if (null !== $filters->from) {
             $conditions[] = 'p.purchased_at >= :from';
-            $params['from'] = $filters->from->format('Y-m-d H:i:s');
+            $params['from'] = $filters->from->format('Y-m-d H:i:sP');
         }
 
         if (null !== $filters->to) {
             $conditions[] = 'p.purchased_at <= :to';
-            $params['to'] = $filters->to->format('Y-m-d H:i:s');
+            $params['to'] = $filters->to->format('Y-m-d H:i:sP');
         }
 
         if (null !== $filters->minAmount) {
